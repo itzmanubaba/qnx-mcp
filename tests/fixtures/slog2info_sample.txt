@@ -1,0 +1,7 @@
+Jan 01 00:00:05.123                 slogger2.4097                    slogger2      0  slogger2 started
+Jan 01 00:00:06.637                  io-sock.36870                    io-sock      0  vtnet0: link state changed to UP
+Jan 01 00:12:01.500            qnx_mcp_hello.4100109                   smoke*      1  hello_rt pulse verified: code=7 value=0x2026
+Jan 01 00:12:03.001              ring_server.4104205                    ring      ERROR  13  ring_server: sendto failed: Host is down
+Jan 01 00:12:03.002              ring_server.4104205                    ring      INFO  4  ring_server: done sent=5 received=5
+    continued detail line for previous entry
+this line is not in slog2info format

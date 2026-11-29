@@ -1,0 +1,7 @@
+     pid tid name               prio STATE       Blocked
+       1   1 procnto-smp-instr    0f READY
+       1   2 procnto-smp-instr  255f RECEIVE     1
+    8199   1 proc/boot/io-sock   21r RECEIVE     1
+ 4104205   1 /data/qnx-mcp/ring_server  10r NANOSLEEP
+ 4104205   2 /data/qnx-mcp/ring_server  15r RECEIVE     1
+ 4104205   3 /data/qnx-mcp/ring_server  10r CONDVAR     (0x8048a2c)

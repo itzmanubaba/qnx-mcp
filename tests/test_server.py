@@ -1,0 +1,130 @@
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from qnx_mcp import server
+
+REPO = Path(__file__).resolve().parents[1]
+EXPECTED_TOOLS = {
+    "qnx_env_check", "qnx_compile", "qnx_generate_cmake_toolchain", "qnx_port_audit", "qnx_lookup_porting_rule",
+    "qnx_deploy_and_run", "qnx_inspect_pidin", "qnx_read_slog2", "qnx_capture_trace", "qnx_qemu_status",
+}
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def test_all_ten_tools_registered_with_schemas():
+    tools = {t.name: t for t in run(server.mcp.list_tools())}
+    assert set(tools) == EXPECTED_TOOLS
+    schema = tools["qnx_generate_cmake_toolchain"].input_schema
+    assert schema["properties"]["arch"]["enum"] == ["x86_64", "aarch64le"]
+    assert tools["qnx_capture_trace"].input_schema["properties"]["duration_s"]["maximum"] == 30
+    assert all(t.description for t in tools.values())
+
+
+def test_resources_and_prompt_registered():
+    uris = {str(r.uri) for r in run(server.mcp.list_resources())}
+    assert {"qnx://porting-guide", "qnx://toolchain/x86_64", "qnx://toolchain/aarch64le"} <= uris
+    prompts = {p.name: p for p in run(server.mcp.list_prompts())}
+    assert {a.name for a in prompts["port_linux_project_to_qnx"].arguments} >= {"project_dir"}
+    text = server.port_linux_project_to_qnx("/src/app")
+    for step in ("qnx_port_audit", "qnx_compile", "qnx_deploy_and_run", "qnx_inspect_pidin", "qnx_read_slog2"):
+        assert step in text
+    assert "REMOVED in QNX 8.0" in text and "-Vgcc_ntox86_64" in text
+
+
+def test_port_audit_tool_on_demo():
+    res = server.qnx_port_audit(str(REPO / "samples" / "linux_port_demo"))
+    assert res["finding_count"] >= 5 and res["summary"]["by_severity"]["error"] >= 3
+    with pytest.raises(ValueError):
+        server.qnx_port_audit("/definitely/not/here")
+
+
+def test_inspect_pidin_tool_filters(monkeypatch):
+    raw = (REPO / "tests" / "fixtures" / "pidin_sample.txt").read_text()
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, timeout_s=15: {"ok": True, "stdout": raw, "stderr": ""})
+    res = server.qnx_inspect_pidin("ring_server")
+    assert res["count"] == 3 and res["summary"]["states"] == {"NANOSLEEP": 1, "RECEIVE": 1, "CONDVAR": 1}
+
+
+def test_read_slog2_tool_filters(monkeypatch):
+    raw = (REPO / "tests" / "fixtures" / "slog2info_sample.txt").read_text()
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, timeout_s=15: {"ok": True, "stdout": raw, "stderr": ""})
+    assert [e["code"] for e in server.qnx_read_slog2(buffer_filter="ring_server")["entries"]] == [13, 4]
+    assert server.qnx_read_slog2(min_severity="ERROR")["count"] == 1
+    assert server.qnx_read_slog2(contains="pulse verified")["entries"][0]["buffer"] == "smoke"
+
+
+def test_qemu_status_tool_parses_probe(monkeypatch):
+    fx = REPO / "tests" / "fixtures"
+    probe = (
+        "__QNXMCP_UNAME__\nQNX localhost 8.0.0 2024/09/24-16:20:45EDT x86pc x86_64\n"
+        "__QNXMCP_DF__\n/dev/hd0t178   1.0G  120M  904M  12%  /data/\n"
+        "__QNXMCP_IFCONFIG__\n" + (fx / "ifconfig_sample.txt").read_text() +
+        "__QNXMCP_IOSOCK__\n8199 proc/boot/io-sock\n"
+    )
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, timeout_s=15: {"ok": True, "stdout": probe, "stderr": ""})
+    res = server.qnx_qemu_status()
+    assert res["uname"]["is_qnx8"] and res["io_sock_running"] and res["network_up"]
+    assert res["data_filesystem"][0]["use_percent"] == 12
+
+
+def test_capture_trace_tool_end_to_end_with_mocks(monkeypatch, tmp_path):
+    trace_txt = (REPO / "tests" / "fixtures" / "traceprinter_sample.txt").read_text()
+    monkeypatch.setenv("QNX_MCP_CACHE", str(tmp_path))
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, timeout_s=15: {
+        "ok": True, "stderr": "",
+        "stdout": "__QNXMCP_CMDRC__=0\n__QNXMCP_CMDOUT__\nring_server on QNX: OK\n__QNXMCP_TLLOG__\n"
+                  "__QNXMCP_KEV__\n-rw-r--r-- 1 root root 81920 qnxmcp_trace.kev\n"})
+
+    def fake_download(cfg, remote, local, timeout_s=60):
+        local.write_bytes(b"KEV")
+        return {"ok": True, "bytes": 3, "stderr": ""}
+
+    def fake_sdp(cfg, command, cwd=None, timeout_s=None, extra_env=None):
+        out = command.split("> ")[-1].strip("'")
+        Path(out).write_text(trace_txt)
+        return {"ok": True, "stderr": ""}
+
+    monkeypatch.setattr(server, "ssh_download", fake_download)
+    monkeypatch.setattr(server, "run_in_sdp_env", fake_sdp)
+    res = server.qnx_capture_trace("/data/qnx-mcp/ring_server -n 5")
+    assert res["ok"] and res["command_exit_code"] == 0 and res["decoder"].startswith("host traceprinter")
+    assert res["summary"]["focus_pids"] == [4100]
+    assert "MUTEX_CONTENTION" in {a["code"] for a in res["summary"]["advisories"]}
+
+
+def test_trace_script_quotes_command():
+    script = server._trace_script("/data/qnx-mcp", "echo 'hi'; ls", 2)
+    assert "sh -c 'echo '\"'\"'hi'\"'\"'; ls'" in script and "tracelogger -w -s 3" in script
+
+
+def test_stdio_transport_keeps_stdout_clean_and_serves_tools(tmp_path):
+    """Spawn the real server over stdio with the official MCP client SDK."""
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    errlog = open(tmp_path / "stderr.log", "w")
+
+    async def go():
+        params = StdioServerParameters(command=sys.executable, args=["-m", "qnx_mcp.server"],
+                                       env={"QNX_MCP_LOG_LEVEL": "DEBUG"})
+        async with stdio_client(params, errlog=errlog) as (r, w):
+            async with ClientSession(r, w) as s:
+                await s.initialize()
+                names = {t.name for t in (await s.list_tools()).tools}
+                res = await s.call_tool("qnx_lookup_porting_rule", {"query": "timerfd_create"})
+                guide = await s.read_resource("qnx://toolchain/x86_64")
+                return names, json.loads(res.content[0].text), guide
+
+    names, payload, guide = asyncio.run(go())
+    errlog.close()
+    assert names == EXPECTED_TOOLS
+    assert payload["matches"][0]["id"] == "QNX8-TIMERFD-014"
+    assert "gcc_ntox86_64" in guide.contents[0].text
+    assert "qnx-mcp" in (tmp_path / "stderr.log").read_text()  # debug logs went to stderr, not the JSON-RPC pipe

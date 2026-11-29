@@ -1,0 +1,546 @@
+# Codelab: Connect Any AI Coding Agent to QNX OS 8.0 on Linux + QEMU via MCP
+
+> **Track:** Best Codelab / Tutorial · **Time:** ~35 minutes · **Target:** QNX OS 8.0, QEMU `x86_64`, on a Linux host
+> **You will need:** Linux x86_64 host (host-side steps verified on Ubuntu 24.04.5 LTS), Python ≥ 3.10, a free myQNX account with a QNX SDP 8.0 (non-commercial) license, and ~10 GB of disk.
+
+## What you will build
+
+By the end you will have an AI coding agent (Claude Code, Cursor, or VS Code Copilot) that can **audit, cross-compile, deploy, run, and inspect** C code on a live QNX OS 8.0 virtual machine, all through 10 MCP tools:
+
+```
+ ┌──────────────────────┐  MCP / stdio   ┌───────────────────────────────┐   SSH / SCP   ┌──────────────────────────┐
+ │ Claude Code / Cursor │ ─────────────► │ qnx-mcp (Python, this repo)   │ ────────────► │ QNX OS 8.0 in QEMU       │
+ │ VS Code (any client) │ ◄───────────── │  porting KB (35 rules)        │ ◄──────────── │  pidin · slog2info       │
+ └──────────────────────┘   JSON results │  static auditor · ELF check   │  structured   │  tracelogger · io-sock   │
+                                         │  qnxsdp-env.sh → qcc/q++/make │  output       │  /data/qnx-mcp (workdir) │
+                                         │  traceprinter (host)          │               └──────────────────────────┘
+                                         └───────────────────────────────┘
+```
+
+You will learn:
+
+1. How to boot QNX OS 8.0 headless in QEMU with working SSH.
+2. How to register an MCP server with three popular agents.
+3. How the QNX 8.0 porting loop works: `epoll` → `poll()`, `sched_setaffinity` → `ThreadCtl(_NTO_TCTL_RUNMASK)`, `-lsocket` for io-sock, `slog2` logging.
+4. How to read live scheduler state (`pidin`) and kernel-trace *structure* (`tracelogger`) as JSON.
+
+### How to read this codelab
+
+| Marker | Meaning |
+|---|---|
+| ✅ **Verified** | Command and output were run and captured on the authoring host (Linux, no QNX needed). Output is pasted verbatim. |
+| 🧪 **Live** | Needs QNX SDP 8.0 + the QEMU VM. Shown with the **exact response fields** the tool returns; values that depend on your machine (PIDs, addresses) are written as `<placeholders>`. `scripts/verify_live_mcp.py` captures *your* real responses to `docs/captures/`. |
+
+> **License note.** QNX's non-commercial license does not allow publishing comparative OS performance benchmarks. Nothing in this codelab, and nothing `qnx-mcp` returns, is a benchmark: the trace tool reports *structure* only (thread states, IPC counts, contention advisories).
+
+---
+
+## Step 1 — QNX SDP 8.0 and a headless QNX 8.0 VM (≈10 min)
+
+### 1.1 Host packages
+
+```bash
+sudo apt-get update
+sudo apt-get install -y qemu-system-x86 openssh-client python3-venv make git
+ls -l /dev/kvm   # optional: KVM makes the VM much faster; without it QEMU uses TCG emulation
+```
+
+### 1.2 Install QNX SDP 8.0 (headless) ✅
+
+1. Create a free **myQNX** account and get a *QNX SDP 8.0 non-commercial* license (QNX Everywhere).
+2. Download the QNX Software Center installer for Linux (`qnx-setup-<ver>-linux.run`) and install it. On a server
+   without a display, the GUI it tries to launch at the end fails with `Cannot open display`. That's harmless:
+   everything below uses the command-line tool `qnxsoftwarecenter_clt`.
+
+```bash
+chmod +x qnx-setup-*-linux.run && ./qnx-setup-*-linux.run --nox11     # accept the license; default path ~/qnx
+QSC=~/qnx/qnxsoftwarecenter/qnxsoftwarecenter_clt
+read -rp "myQNX user: " U; read -rsp "myQNX password: " P; echo         # keeps the password out of shell history
+"$QSC" -myqnx.user "$U" -myqnx.password "$P" -syncLicenseKeys          # pull your license key from myQNX
+"$QSC" -myqnx.user "$U" -myqnx.password "$P" -activateAll              # "Disabled" -> "Activated"
+"$QSC" -myqnx.user "$U" -myqnx.password "$P" -mirror                   # fetch package metadata (see note)
+"$QSC" -myqnx.user "$U" -myqnx.password "$P" -installBaseline com.qnx.qnx800 -destination ~/qnx800 -cleanInstall
+"$QSC" -myqnx.user "$U" -myqnx.password "$P" -destination ~/qnx800 -installPackage com.qnx.qnx800.patchset806
+```
+
+Notes from doing this on a real server:
+
+- `Error: Cannot read the array length because "allrepos" is null` on `-listAccessible` or `-installBaseline`
+  means the package metadata was never downloaded. Run `-mirror` once.
+- `-listLicenseKeys` showing your key as `Disabled` means it is registered but not activated. Run `-activateAll` **as its own command**.
+- The SDP 8.0 baseline ID is `com.qnx.qnx800` (not `com.qnx.sdp/8.0`). Patch sets are separate packages
+  (`com.qnx.qnx800.patchset80N`). `-listUpdates` doesn't show them, so check with
+  `-listAccessible | grep patchset`. The base install is the 2023 GA release, so install the latest patch set.
+- QSC logs its full command line, **including `-myqnx.password`**, to `~/.qnx/swupdate/.metadata/.log`.
+  Delete or scrub that file afterwards.
+
+Check the install:
+
+```bash
+source ~/qnx800/qnxsdp-env.sh
+qcc -V 2>&1 | grep gcc_ntox86_64        # 12.2.0,gcc_ntox86_64 (default), plus _cxx (libc++) and _gpp variants
+which mkqnximage traceprinter
+```
+
+`qnx-mcp` looks for `qnxsdp-env.sh` in `$QNX_SDP_DIR`, then (if you already sourced the env) under `$QNX_HOST/../../..`, then `~/qnx800`, `~/qnx/qnx800`, `/opt/qnx800`. Set `QNX_SDP_DIR` if your SDP lives somewhere else.
+
+### 1.3 Build and boot the VM ✅
+
+**Already have a QNX 8.0 VM** (for example, one shared with another project)? Reuse it and skip to 1.4. `qnx-mcp` only writes inside its own `/data/qnx-mcp` directory, and the config rejects `/data/aegis` or any bare `/data` workdir.
+
+Otherwise:
+
+```bash
+git clone <this-repo> qnx-mcp && cd qnx-mcp
+./scripts/bootstrap_qnx_qemu.sh                       # ~/qnxvm-mcp, SSH on 127.0.0.1:2222 (QNX_SSH_PORT to change)
+tmux new -d -s qnxvm ~/qnxvm-mcp/run_headless.sh      # boot; `tmux attach -t qnxvm` for the serial console
+```
+
+The first boot takes about a minute without KVM. There are no guest-console steps: SSH comes up by itself.
+
+What the bootstrap script does (read it, it's short):
+
+| Step | Action |
+|---|---|
+| 0 | Refuses to build a second VM if the SSH port already answers, and refuses unsafe `QNX_VM_DIR`s |
+| 1 | Sources `qnxsdp-env.sh` and checks for `qcc`, `mkqnximage`, `qemu-system-x86_64` |
+| 2 | Creates a **dedicated** key `~/.ssh/qnxvm_ed25519`, so only that public key is baked into the image |
+| 3 | `mkqnximage --type=qemu --arch=x86_64 --ssh-ident=... --sshd-pregen=yes --python=yes`, plus two snippets that work around an sshd crash (below) |
+| 4 | Writes `run_headless.sh`: the same disk/boot arguments as mkqnximage's runner (`-kernel output/ifs.bin`, IDE disk), but **user-mode networking** with `hostfwd` for SSH and the UDP ports, instead of mkqnximage's host bridge (which would create `br0`, start dnsmasq and make `qemu-bridge-helper` setuid root on your server) |
+
+**The sshd workaround.** On SDP 8.0 + patch set 8.0.6, the image's stock `sshd` (OpenSSH 10.4) segfaults at
+boot (`---> Starting sshd` / `Memory fault (core dumped)`). Bisecting with `sshd -t -f <config>` on the guest
+showed it crashes on any RSA `HostKey`, and on more than one `HostKey` line. The stock config has both. A
+`.custom` snippet can't replace the stock config (the first definition in the buildfile wins), so the script
+ships `/system/etc/ssh/sshd_config.qnxmcp` (ed25519 only) and starts sshd from `post_startup.sh` with `-D … &`.
+If sshd is left to daemonize itself from the boot script, the listener dies on its first connection
+(`recv_rexec_state: ssh_msg_recv failed` in `/tmp/sshd.log`). The stock line still prints its
+`Memory fault` during boot. That's expected and harmless.
+
+### 1.4 Check SSH from the host ✅
+
+```bash
+ssh -i ~/.ssh/qnxvm_ed25519 -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 uname -a
+# QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+```
+
+The release field must read `8.0.x`: `qnx_env_check` and `qnx_qemu_status` both test `sysname == "QNX"` and `release.startswith("8.")`.
+
+---
+
+## Step 2 — Install and register `qnx-mcp` (≈5 min)
+
+### 2.1 Install and run the unit suite ✅
+
+```bash
+cd qnx-mcp
+python3 -m venv .venv            # or: uv venv --seed .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest -q
+```
+
+Verified output on the authoring host (no QNX needed: SSH and the SDP are mocked):
+
+```
+105 passed
+```
+
+Five of these run the parsers against **real** QNX 8.0 output shipped in `tests/fixtures/live/` (captured on the reference VM). Step 3.3's `--save-fixtures` replaces those files with captures from *your* VM.
+
+### 2.2 Configuration (environment variables)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `QNX_SDP_DIR` | auto-discovered | Directory containing `qnxsdp-env.sh` |
+| `QNX_SSH_PORT` / `QNX_TARGET_PORT` | `2222` | Host port forwarded to the guest's sshd |
+| `QNX_TARGET_HOST` / `QNX_TARGET_USER` | `127.0.0.1` / `root` | SSH endpoint |
+| `QNX_SSH_KEY` | `~/.ssh/id_ed25519` | Private key (BatchMode, so no password prompts). The bootstrap creates `~/.ssh/qnxvm_ed25519`, so set this |
+| `QNX_REMOTE_WORKDIR` | `/data/qnx-mcp` | The only directory `qnx-mcp` writes to on the target |
+| `QNX_ARCH` | `x86_64` | `x86_64` or `aarch64le` (used by the ELF check and `qnx_compile`) |
+| `QNX_MCP_LOG_LEVEL` | `WARNING` | Server log level (logs go to **stderr** only) |
+
+### 2.3 Register with your agent
+
+Replace `/home/you/qnx-mcp` with your absolute checkout path.
+
+**Claude Code**: create a project-scoped `.mcp.json` at your repo root:
+
+```json
+{
+  "mcpServers": {
+    "qnx-mcp": {
+      "command": "/home/you/qnx-mcp/.venv/bin/qnx-mcp",
+      "args": [],
+      "env": {
+        "QNX_SDP_DIR": "/home/you/qnx800",
+        "QNX_SSH_PORT": "2222",
+        "QNX_SSH_KEY": "/home/you/.ssh/qnxvm_ed25519",
+        "QNX_REMOTE_WORKDIR": "/data/qnx-mcp"
+      }
+    }
+  }
+}
+```
+
+…or register it from the CLI:
+
+```bash
+claude mcp add qnx-mcp -s project \
+  -e QNX_SDP_DIR=$HOME/qnx800 -e QNX_SSH_PORT=2222 -e QNX_SSH_KEY=$HOME/.ssh/qnxvm_ed25519 \
+  -- $HOME/qnx-mcp/.venv/bin/qnx-mcp
+claude mcp list        # qnx-mcp should show as connected
+```
+
+**Cursor**: `.cursor/mcp.json` in the project (or `~/.cursor/mcp.json` globally):
+
+```json
+{
+  "mcpServers": {
+    "qnx-mcp": {
+      "command": "/home/you/qnx-mcp/.venv/bin/qnx-mcp",
+      "env": { "QNX_SDP_DIR": "/home/you/qnx800", "QNX_SSH_PORT": "2222", "QNX_SSH_KEY": "/home/you/.ssh/qnxvm_ed25519" }
+    }
+  }
+}
+```
+
+**VS Code (Copilot agent mode)**: `.vscode/mcp.json`. Note that the top-level key is `servers`, not `mcpServers`:
+
+```json
+{
+  "servers": {
+    "qnx-mcp": {
+      "type": "stdio",
+      "command": "/home/you/qnx-mcp/.venv/bin/qnx-mcp",
+      "env": { "QNX_SDP_DIR": "/home/you/qnx800", "QNX_SSH_PORT": "2222", "QNX_SSH_KEY": "/home/you/.ssh/qnxvm_ed25519" }
+    }
+  }
+}
+```
+
+> **Why stdout must stay clean.** With the stdio transport, the server's stdout *is* the JSON-RPC channel, so a single stray `print()` corrupts the session. `qnx-mcp` logs only to stderr, and the test `test_stdio_transport_keeps_stdout_clean_and_serves_tools` enforces this by driving the real server through the official MCP client.
+
+---
+
+## Step 3 — Smoke-test native QNX 8.0 pulses and slog2 via MCP (≈5 min)
+
+`samples/hello_rt/main.c` uses QNX-native primitives: `ChannelCreate`, `ConnectAttach`, `MsgSendPulse` → `MsgReceivePulse`, a named thread, and an `slog2` buffer set called `qnx_mcp_hello`.
+
+### 3.1 Ask your agent
+
+> *"Run qnx_env_check, then compile samples/hello_rt with qnx_compile, deploy and run it, and show me its slog2 line."*
+
+### 3.2 What each tool returns 🧪
+
+**`qnx_env_check`** returns `summary.ready == true` when the SDP and the target are both good:
+
+```json
+{
+  "sdp_dir": "/home/you/qnx800",
+  "host_toolchain": { "ok": true, "tools": { "qcc": "<QNX_HOST>/usr/bin/qcc", "mkqnximage": "...", "traceprinter": "..." },
+                      "qcc_targets": ["gcc_ntoaarch64le", "gcc_ntox86_64", "..."] },
+  "target": { "endpoint": "root@127.0.0.1:2222", "reachable": true,
+              "uname": { "sysname": "QNX", "release": "8.0.0", "machine": "x86_64", "is_qnx8": true } },
+  "summary": { "host_sdp_ok": true, "target_ok": true, "target_is_qnx8": true, "ready": true }
+}
+```
+
+**`qnx_compile(project_dir="samples/hello_rt", clean_first=true)`** runs `make` inside `qnxsdp-env.sh` with `ARCH=x86_64`. That expands to `qcc -Vgcc_ntox86_64 ... -lslog2`. On success, `artifacts[]` lists every new ELF, each passed through the QNX ELF check:
+
+```json
+{ "ok": true, "returncode": 0, "diagnostics": [], "error_count": 0,
+  "artifacts": [ { "path": ".../samples/hello_rt/hello_rt", "qnx_elf": true, "machine": "x86_64",
+                   "interpreter": "/usr/lib/ldqnx-64.so.2" } ],
+  "next_step": "Deploy an artifact with qnx_deploy_and_run." }
+```
+
+**`qnx_deploy_and_run(local_binary=".../hello_rt")`** checks the ELF *before* anything is copied: wrong CPU, or a Linux `ld-linux` interpreter, is refused with a `qcc -Vgcc_nto…` hint. It then uploads to `/data/qnx-mcp/hello_rt`, runs `chmod +x`, and runs it with shell-quoted arguments. The pulse code (`_PULSE_CODE_MINAVAIL + 7`) and value (`0x2026`) are fixed by the program:
+
+```json
+{ "stage": "exec", "remote_binary": "/data/qnx-mcp/hello_rt", "upload_method": "scp",
+  "ok": true, "returncode": 0,
+  "stdout": "QNX 8.0 smoke OK: pid=<pid> pulse_code=7 pulse_val=0x2026\n" }
+```
+
+**`qnx_read_slog2(contains="hello_rt pulse verified")`** returns structured entries:
+
+```json
+{ "ok": true, "count": 1, "entries": [ {
+    "timestamp": "<Mon DD HH:MM:SS.mmm>", "buffer_set": "qnx_mcp_hello", "pid": <pid>, "buffer": "smoke",
+    "severity": null, "code": 1, "message": "hello_rt pulse verified: code=7 value=0x2026", "parsed": true } ] }
+```
+
+`severity` is filled in when your `slog2info` output includes it. Lines in a layout the parser doesn't recognize are returned as `{"raw": ..., "parsed": false}` rather than dropped.
+
+### 3.3 Verify everything at once, and capture your own evidence 🧪
+
+```bash
+QNX_SSH_PORT=2222 .venv/bin/python scripts/verify_live_mcp.py --save-fixtures
+```
+
+This script launches the server over stdio **with the official MCP client SDK** (just as your agent does). It then calls `qnx_env_check` → `qnx_qemu_status` → `qnx_compile` → `qnx_deploy_and_run` → `qnx_inspect_pidin` → `qnx_read_slog2` → `qnx_capture_trace` and asserts QNX 8.0 facts at each step. It writes `docs/captures/verify_live_mcp.json` (every request and response) and, with `--save-fixtures`, raw target output into `tests/fixtures/live/`. Re-run `pytest` and the 5 live-fixture tests now run against your VM's real output.
+
+Exit codes are 0 (all passed), 1 (a step failed, with the failing assertion printed), or 2 (environment not ready). On a host without the SDP or VM, it stops at step 1 with a diagnosis:
+
+```
+[WARN] host SDP 8.0 toolchain - QNX SDP environment script not found at /root/qnx800/qnxsdp-env.sh. ...
+[WARN] target reachable over SSH - ssh: connect to host 127.0.0.1 port 2222: Connection refused
+Environment not ready: install QNX SDP 8.0 and boot the QNX 8.0 QEMU VM (scripts/bootstrap_qnx_qemu.sh), then re-run.
+```
+
+---
+
+## Step 4 — Port a Linux utility to QNX OS 8.0 (≈10 min)
+
+`samples/linux_port_demo/ring_server.c` is typical Linux code: `#define _GNU_SOURCE`, `<sys/epoll.h>`, `cpu_set_t` + `sched_setaffinity()`, and a Makefile without `-lsocket`.
+
+Run the whole loop as one repeatable script (it works on a scratch copy, so `samples/` is never modified):
+
+```bash
+.venv/bin/python scripts/demo_port_loop.py            # 🧪 full live loop
+.venv/bin/python scripts/demo_port_loop.py --offline  # ✅ audit + lookup steps only, no QNX needed
+```
+
+…or let your agent drive it with the bundled prompt (see Step 6). Here is each step.
+
+### 4.1 Audit ✅
+
+`qnx_port_audit(repo_dir="samples/linux_port_demo")`. Real response summary:
+
+```json
+{
+  "finding_count": 8,
+  "summary": {
+    "by_severity": { "info": 1, "error": 7 },
+    "by_rule": { "QNX8-AFFINITY-004": 4, "QNX8-EPOLL-002": 2, "QNX8-QNXSOURCE-031": 1, "QNX8-SOCK-001": 1 }
+  }
+}
+```
+
+Real findings, from the `--offline` demo run:
+
+```
+ring_server.c:5   QNX8-QNXSOURCE-031   #define _GNU_SOURCE
+ring_server.c:12  QNX8-EPOLL-002       #include <sys/epoll.h>
+ring_server.c:17  QNX8-AFFINITY-004    cpu_set_t cpuset;
+ring_server.c:18  QNX8-AFFINITY-004    CPU_ZERO(&cpuset);
+ring_server.c:19  QNX8-AFFINITY-004    CPU_SET(0, &cpuset);
+ring_server.c:20  QNX8-AFFINITY-004    sched_setaffinity(0, sizeof(cpuset), &cpuset);
+ring_server.c:28  QNX8-EPOLL-002       int ep = epoll_create1(0);
+Makefile:11  QNX8-SOCK-001        $(CC) $(CFLAGS) $< -o $@
+```
+
+The missing `-lsocket` is a **project-level** check. The sources call socket APIs, no build file links `libsocket`, so the finding cites the Makefile's link line and gives the call site as evidence:
+
+```json
+{
+  "file": "Makefile", "line": 11, "snippet": "$(CC) $(CFLAGS) $< -o $@",
+  "rule_id": "QNX8-SOCK-001", "severity": "error", "category": "networking",
+  "title": "Missing -lsocket linker flag for QNX io-sock",
+  "qnx8_fix": "Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMake.",
+  "message": "sources call socket APIs but no build file links -lsocket",
+  "evidence": { "file": "ring_server.c", "line": 22, "snippet": "int sock = socket(AF_INET, SOCK_DGRAM, 0);" }
+}
+```
+
+The auditor strips C comments and ignores text inside string literals. The original file's header comment mentions `<sys/epoll.h>`, and `perror("epoll_create1")` contains the name in a string; neither produces a false positive.
+
+### 4.2 Look up the fix ✅
+
+`qnx_lookup_porting_rule(query="timerfd_create", limit=1)`. Real response (abridged to the key fields):
+
+```json
+{
+  "query": "timerfd_create", "rule_count": 35, "match_count": 1,
+  "matches": [ {
+    "id": "QNX8-TIMERFD-014", "title": "timerfd_create() is Linux-only",
+    "category": "event-loop", "severity": "error",
+    "qnx8_fix": "Use timer_create(CLOCK_MONOTONIC, &ev, &tid) with SIGEV_PULSE_INIT(&ev, coid, prio, code, 0) and receive expirations with MsgReceivePulse(); in a poll() loop, derive the poll timeout from the next deadline instead.",
+    "score": 23 } ]
+}
+```
+
+Queries can be API names, headers, raw compiler or linker errors (`"cannot find -lrt"`), rule IDs, or topics (`"cpu affinity"`). The full knowledge base is available as the MCP resource `qnx://porting-guide`.
+
+### 4.3 Compile → read hints → patch → compile again 🧪
+
+| Iteration | Code state | `qnx_compile` result | Rule IDs on the diagnostics |
+|---|---|---|---|
+| 1 | original | `fatal error: sys/epoll.h: No such file or directory` | `QNX8-EPOLL-002` |
+| 2 | source ported, Linux Makefile | link fails: `undefined reference to 'socket'`, `'slog2_register'` | `QNX8-SOCK-001`, `QNX8-SLOG2-008` |
+| 3 | source + Makefile ported | `ok: true`, `artifacts[0].qnx_elf: true` | none |
+
+Each compiler and linker diagnostic is parsed (`file`, `line`, `col`, `level`, `message`) and tagged with `rule_ids`. The full matching rules are attached as `porting_hints`, so an agent can fix code without guessing.
+
+**Source patch** (excerpts of `samples/linux_port_demo_ported/ring_server.c`):
+
+```c
+/* QNX8-EPOLL-002: epoll -> POSIX poll(), plus a self-pipe for shutdown */
+struct pollfd pfds[2] = { {.fd = g_sock, .events = POLLIN}, {.fd = g_stop_pipe[0], .events = POLLIN} };
+int n = poll(pfds, 2, 1000);
+
+/* QNX8-AFFINITY-004: cpu_set_t/sched_setaffinity -> runmask; new threads inherit it */
+#include <sys/neutrino.h>
+if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)RUNMASK_CPU0) == -1) { /* log via slog2 */ }
+
+/* prctl(PR_SET_NAME) equivalent, visible in pidin */
+pthread_setname_np(pthread_self(), "ring_rx");
+
+/* structured logging that slog2info / qnx_read_slog2 can read */
+slog2f(g_log, 2, SLOG2_INFO, "ring_server: rx #%d '%s'", g_received, buf);
+```
+
+The receiver thread is created with `PTHREAD_EXPLICIT_SCHED`, `SCHED_RR`, priority 15, so you can see it in `pidin` as `15r`. QNX 8.0 removed Adaptive Partitioning (APS), so CPU budgeting is done with priorities, `SCHED_SPORADIC`, and runmasks (rule `QNX8-APS-003`).
+
+**Makefile patch** (real diff of the build lines):
+
+```diff
+-CFLAGS ?= -O2 -Wall
++CFLAGS  ?= -O2 -Wall -Wextra -std=gnu11
++CFLAGS  += -D_QNX_SOURCE
++LDLIBS  := -lsocket -lslog2
+ ...
+-	$(CC) $(CFLAGS) $< -o $@
++	$(CC) $(CFLAGS) $< -o $@ $(LDLIBS)
+```
+
+After the patch, `qnx_port_audit` on the ported tree reports **0 findings** ✅ (real result from the offline demo).
+
+> **Makefile gotcha we hit while building this codelab:** writing `CC ?= qcc ...` does **not** work. GNU make predefines `CC = cc`, so `?=` never assigns, and the "QNX" build silently uses the host compiler (which *has* `<sys/epoll.h>`). Use `CC := qcc -Vgcc_ntox86_64`.
+
+### 4.4 Run it live and verify 🧪
+
+```text
+qnx_deploy_and_run(local_binary=<artifact>, args=["-n","5","-i","50"])
+  → returncode 0, stdout "ring_server on QNX: port=<port> runmask=0x1 sent=5 received=5 OK"
+
+qnx_deploy_and_run(local_binary=<artifact>, args=["-n","3","-i","200","-H","5000"], background=true)
+  → { "pid": <pid>, "output_file": "/data/qnx-mcp/ring_server.out" }
+
+qnx_inspect_pidin(pid=<pid>)
+  → threads[]: { "pid", "tid", "name", "priority": "15r", "priority_num": 15, "policy": "RR", "state", "blocked_on" }
+
+qnx_read_slog2(buffer_filter="ring_server")
+  → entries[].message: "ring_server: started pid=<pid> port=<port> runmask=0x1 count=3", "... rx #1 'ring 0'", ...,
+                       "ring_server: done sent=3 received=3"
+```
+
+The datagrams travel through **io-sock** on the loopback interface, which is why the link needs `-lsocket`.
+
+---
+
+## Step 5 — Inspect real-time scheduling (≈3 min) 🧪
+
+### 5.1 `qnx_inspect_pidin`
+
+`pidin -F '%a %b %N %p %J %B'` is parsed into rows and summarized:
+
+```json
+{ "ok": true, "count": <n>, "summary": { "thread_count": <n>, "process_count": <m>,
+                                         "states": { "RECEIVE": <k>, "READY": <k>, "...": <k> } },
+  "threads": [ { "pid": 1, "tid": 1, "name": "procnto-smp-instr", "priority": "0f", "priority_num": 0,
+                 "policy": "FIFO", "state": "READY", "blocked_on": "" } ] }
+```
+
+Policy letters map as `f`=FIFO, `r`=RR, `o`=OTHER, `s`=SPORADIC. Filter with `process_filter` (a name substring) or `pid`.
+
+### 5.2 `qnx_capture_trace`
+
+```text
+qnx_capture_trace(command="/data/qnx-mcp/ring_server -n 20 -i 10", duration_s=2)
+```
+
+On the target, the tool starts `tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev`, runs your command, and waits for the logger to finish. It then pulls the `.kev` file to `~/.cache/qnx-mcp/traces/` (over `ssh cat`, so no sftp-server is needed) and decodes it with the **host** `traceprinter` from SDP 8.0. If the host has no `traceprinter`, it falls back to the copy in the target image. The result is a **structural** summary:
+
+```json
+{ "ok": true, "decoder": "host traceprinter (QNX SDP 8.0)", "command_exit_code": 0,
+  "summary": {
+    "header": { "sysname": "QNX", "sys_release": "8.0.0", "cpu_num": "<n>" },
+    "event_count": <n>, "event_classes": { "THREAD": <n>, "KER_CALL": <n>, "COMM": <n> },
+    "focus_pids": [<pid of ring_server>],
+    "thread_state_transitions": { "RUNNING": <n>, "READY": <n>, "RECEIVE": <n>, "MUTEX": <n> },
+    "threads": [ { "process": "/data/qnx-mcp/ring_server", "tid": 2, "thread_name": "ring_rx",
+                   "states": { "...": <n> }, "priorities_seen": [15], "focus": true } ],
+    "ipc": { "sends": <n>, "receives": <n>, "replies": <n>, "pulses": <n> },
+    "synchronization": { "mutex_block_transitions": <n>, "threads_blocked_on_mutex": [ ... ] },
+    "advisories": [ { "level": "info", "code": "NO_ISSUES", "message": "..." } ],
+    "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported ..." } }
+```
+
+| Advisory code | Fires when | What to do |
+|---|---|---|
+| `MUTEX_CONTENTION` | threads entered the MUTEX-blocked state | shorten critical sections; keep QNX's default priority inheritance (`QNX8-PIMUTEX-030`) |
+| `PRIORITY_INHERITANCE_BOOST` | a thread ran at several priorities while others were mutex-blocked | expected PI behavior; confirms an owner was boosted |
+| `HIGH_PRIORITY_CLIENT_BLOCKED` | a priority ≥ 50 thread went SEND/REPLY-blocked | QNX servers inherit client priority on `MsgReceive()`; make sure the server isn't blocked on lower-priority work |
+| `CONDVAR_HEAVY` | many CONDVAR waits | consider pulses or message passing for hand-offs |
+| `SCHEDULING_CHANGES` | `SchedSet`/`ThreadCtl` calls during the trace | double-check runmasks and priorities with `pidin` |
+| `NO_EVENTS` | nothing decoded | check `tracelogger` is in the image and the traceprinter version matches the target |
+
+The unit test `test_summary_contains_no_timing_or_benchmark_figures` checks that the summary never contains latency, throughput, or duration figures.
+
+---
+
+## Step 6 — Let the agent do the whole loop, and CMake projects (≈2 min)
+
+### 6.1 The bundled MCP prompt
+
+`qnx-mcp` ships the prompt `port_linux_project_to_qnx(project_dir, arch="x86_64", binary_name="")`. In Claude Code, MCP prompts are slash commands:
+
+```
+/mcp__qnx-mcp__port_linux_project_to_qnx /home/you/myproject
+```
+
+It instructs the agent to run env check → audit → lookup → patch (keeping `#ifdef __linux__` paths) → compile until clean → deploy → verify with `pidin` and `slog2` → report rule IDs fixed and the live evidence.
+
+### 6.2 CMake toolchain ✅
+
+`qnx_generate_cmake_toolchain(output_path="/home/you/myapp", arch="aarch64le")`. Real response:
+
+```json
+{
+  "ok": true,
+  "path": "/home/you/myapp/qnx800-aarch64le.cmake",
+  "arch": "aarch64le",
+  "compiler_variant": "gcc_ntoaarch64le",
+  "triplet": "aarch64-unknown-nto-qnx8.0.0",
+  "bytes": 2197,
+  "usage": "cmake -S . -B build-qnx-aarch64le -DCMAKE_TOOLCHAIN_FILE=/home/you/myapp/qnx800-aarch64le.cmake"
+}
+```
+
+The generated file sets `CMAKE_SYSTEM_NAME QNX` and uses `qcc`/`q++` with `CMAKE_<LANG>_COMPILER_TARGET gcc_ntox86_64` or `gcc_ntoaarch64le`. The same variant is used for C++; QNX 8.0's C++ runtime is libc++, so there is no `_gpp` variant. It restricts find-root to `$QNX_TARGET`, adds `-D_QNX_SOURCE` by default, and offers `-DQNX_LINK_SOCKET=ON`. It deliberately does **not** set `CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY`, because that would make `check_function_exists(epoll_create)` succeed falsely. The same files are available as resources `qnx://toolchain/x86_64` and `qnx://toolchain/aarch64le`, and checked in under `toolchains/`.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `QNX SDP environment script not found at …/qnxsdp-env.sh` | SDP not installed or not where expected | Install SDP 8.0; set `QNX_SDP_DIR` in the MCP `env` block |
+| `ssh: connect to host 127.0.0.1 port 2222: Connection refused` | VM not booted, or it forwards a different port | Run `qnx_qemu_status`. It lists host QEMU processes and their `hostfwd` ports. Set `QNX_SSH_PORT` accordingly |
+| `Permission denied (publickey)` | Wrong key, or the image was built with a different `--ssh-ident` | Use the key the bootstrap printed (`QNX_SSH_KEY=~/.ssh/qnxvm_ed25519`), or rebuild with `FORCE_REBUILD=1` |
+| `kex_exchange_identification: read: Connection reset by peer` | No sshd listening in the guest (QEMU accepts, then resets) | The stock sshd crashes at boot. Use the bootstrap's image (Step 1.3), and check `/tmp/sshd.log` and `pidin \| grep sshd` on the serial console |
+| `Memory fault (core dumped)` after `---> Starting sshd` at boot | Stock sshd vs. RSA host key (expected) | Harmless with the bootstrap's image: the next line, `Starting sshd (qnx-mcp …)`, brings up the working one |
+| QSC: `"allrepos" is null` | Package metadata never fetched | `qnxsoftwarecenter_clt … -mirror` (Step 1.2) |
+| Bootstrap prints `Port 2222 is already in use` | Another project's VM | Reuse it (`QNX_SSH_PORT=2222`; `qnx-mcp` stays inside `/data/qnx-mcp`) or build a second one with `QNX_VM_DIR=~/qnxvm-mcp2 QNX_SSH_PORT=2223` |
+| `scp: … sftp-server: not found` | Image lacks sftp-server (newer scp uses SFTP) | Handled automatically: upload falls back to `ssh 'cat > file'` (`upload_method: "ssh-cat"`) |
+| `stage: elf_check` / "is a Linux ELF" | Built with host `gcc` | Rebuild with `qcc -Vgcc_ntox86_64`; check `CC :=` (not `?=`) in the Makefile |
+| `architecture mismatch: binary is aarch64, target is x86_64` | Wrong variant or `QNX_ARCH` | Match `QNX_ARCH` to the target; for QEMU x86_64 use `gcc_ntox86_64` |
+| `undefined reference to 'socket'` | io-sock symbols are in libsocket | `-lsocket` (`QNX8-SOCK-001`) |
+| `undefined reference to 'slog2_register'` | | `-lslog2` (`QNX8-SLOG2-008`) |
+| `cannot find -lrt` | glibc-split library | Remove `-lrt`/`-ldl`; these functions are in QNX libc (`QNX8-LIBS-032`) |
+| `implicit declaration of function 'pthread_setname_np'` | Strict `-std=c11` hides extensions | `-D_QNX_SOURCE` or `-std=gnu11` (`QNX8-QNXSOURCE-031`) |
+| `tracelogger is not installed in the target image` | Minimal image | Add `tracelogger` to the image (`mkqnximage` snippets), or copy it from `$QNX_TARGET/x86_64` |
+| Trace `NO_EVENTS` | traceprinter/target version mismatch, or truncated `.kev` | Use the SDP 8.0 host `traceprinter`; check `kev_bytes` and `tracelogger_log` in the response |
+| slog2 entries with `"parsed": false` | Unfamiliar `slog2info` layout | The `raw` line is kept. Run `verify_live_mcp.py --save-fixtures` and open an issue with `tests/fixtures/live/slog2info.txt` |
+| `No module named 'mcp.server.fastmcp'` (in your own servers) | mcp ≥ 2.0 renamed FastMCP to `MCPServer` | `qnx-mcp` imports either; for your code: `from mcp.server.mcpserver import MCPServer` |
+| Agent shows "connection closed" right after start | Something printed to stdout | Never `print()` in an MCP stdio server; `qnx-mcp` logs to stderr (`QNX_MCP_LOG_LEVEL=DEBUG` to see more) |
+| VM very slow | No `/dev/kvm` (TCG emulation) | Enable nested virtualization or run on bare metal; everything still works, just slower |
+
+---
+
+## Recap
+
+You booted QNX OS 8.0 headless, connected an AI agent to it through 10 MCP tools, and ported a Linux program. The audit found it, compile hints guided each fix, and `poll()`, `ThreadCtl` runmasks, `-lsocket`, and `slog2` made it QNX-native. You then verified the port live with `pidin`, `slog2info`, and a structural kernel-trace summary.
+
+**Next steps:** point `port_linux_project_to_qnx` at a small real-world C library, try `arch="aarch64le"` with the generated CMake toolchain on QNX hardware, and contribute porting rules (each rule carries its own example, so a new rule is tested automatically).

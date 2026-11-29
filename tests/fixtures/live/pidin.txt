@@ -1,0 +1,116 @@
+     pid tid name               prio STATE          Blocked                     
+       1   1 procnto-smp-instr    0f RUNNING                                    
+       1   2 procnto-smp-instr    0f READY                                      
+       1   3 procnto-smp-instr  255i INTR                                       
+       1   4 procnto-smp-instr  255i INTR                                       
+       1   5 procnto-smp-instr  254i INTR                                       
+       1   6 procnto-smp-instr  254i INTR                                       
+       1   7 procnto-smp-instr    1f NANOSLEEP                                  
+       1   8 procnto-smp-instr   10r ???                                        
+       1   9 procnto-smp-instr   10r RUNNING                                    
+       1  10 procnto-smp-instr   10r RECEIVE        1                           
+       1  11 procnto-smp-instr   10r RECEIVE        1                           
+       1  12 procnto-smp-instr   21r RECEIVE        1                           
+       1  13 procnto-smp-instr   10r RECEIVE        1                           
+       1  14 procnto-smp-instr   11r RECEIVE        1                           
+       1  15 procnto-smp-instr   10r RECEIVE        1                           
+       1  16 procnto-smp-instr   10r RECEIVE        1                           
+   16387   1 slogger2            20r RECEIVE        1                           
+   28676   1 pci-server          21r RECEIVE        1                           
+   28676   2 pci-server          10r RECEIVE        1                           
+   28676   3 pci-server          10r RECEIVE        1                           
+   49157   1 devc-ser8250        10r RECEIVE        1                           
+   49157   2 devc-ser8250       254i INTR                                       
+   49157   3 devc-ser8250       254i INTR                                       
+   57351   1 ksh                 10r REPLY          49157                       
+   61446   1 fsevmgr             10r SIGWAITINFO                                
+   61446   2 fsevmgr             10r RECEIVE        1                           
+   61446   3 fsevmgr             10r RECEIVE        2                           
+   61446   4 fsevmgr             10r RECEIVE        1                           
+   65544   1 devb-eide           10r SIGWAITINFO                                
+   65544   2 devb-eide           21r RECEIVE        1                           
+   65544   3 devb-eide          254i INTR                                       
+   65544   4 devb-eide           21r RECEIVE        2                           
+   65544   5 devb-eide          254i INTR                                       
+   65544   6 devb-eide           21r RECEIVE        4                           
+   65544   7 devb-eide           10r RECEIVE        5                           
+   65544   8 devb-eide           10r RECEIVE        6                           
+   65544   9 devb-eide           10r RECEIVE        3                           
+   65544  10 devb-eide           10r RECEIVE        3                           
+   65544  11 devb-eide           10r RECEIVE        3                           
+   65544  12 devb-eide           10r RECEIVE        3                           
+   65544  13 devb-eide           10r RECEIVE        3                           
+   65544  14 devb-eide           10r RECEIVE        3                           
+   65544  15 devb-eide           10r RECEIVE        3                           
+   65544  16 devb-eide           10r RECEIVE        3                           
+  131081   1 random              10r SIGWAITINFO                                
+  131081   2 random              10r NANOSLEEP                                  
+  131081   3 random              10r RECEIVE        1                           
+  131081   4 random              10r RECEIVE        2                           
+  143370   1 pipe                10r SIGWAITINFO                                
+  143370   2 pipe                10r RECEIVE        1                           
+  143370   3 pipe                10r RECEIVE        1                           
+  143370   4 pipe                10r RECEIVE        1                           
+  143370   5 pipe                10r RECEIVE                                    
+  155659   1 devc-pty            10r RECEIVE        1                           
+  159756   1 dumper              10r RECEIVE        1                           
+  159756   2 dumper              10r RECEIVE        2                           
+  163853   1 io-sock             21r SIGWAITINFO                                
+  163853   2 io-sock             21r SIGWAITINFO                                
+  163853   3 io-sock             21r SEM            5e390521d8                  
+  163853   4 io-sock             21r SEM            5e390520d8                  
+  163853   5 io-sock             21r SEM            5e39051ed8                  
+  163853   6 io-sock             21r SEM            5e39051dd8                  
+  163853   7 io-sock             21r SEM            5e39051cd8                  
+  163853   8 io-sock             21r SEM            5e39051bd8                  
+  163853   9 io-sock             21r SEM            5e39051ad8                  
+  163853  10 io-sock             21r SEM            5e390519d8                  
+  163853  11 io-sock             21r SEM            5e390518d8                  
+  163853  12 io-sock             21r RECEIVE        3                           
+  163853  13 io-sock             21r RECEIVE        4                           
+  163853  14 io-sock             21r RECEIVE        5                           
+  163853  15 io-sock             21r RECEIVE        7                           
+  163853  16 io-sock             21r RECEIVE        6                           
+  163853  17 io-sock             21r SEM            5e3907fad8                  
+  163853  18 io-sock             21r SEM            5e3907ecd8                  
+  163853  19 io-sock             21r CONDVAR        (0x5e390b2d4c)              
+  163853  20 io-sock             21r CONDVAR        (0x5e390b2dcc)              
+  163853  21 io-sock             21r RECEIVE        8                           
+  163853  22 io-sock             21r RECEIVE        9                           
+  163853  23 io-sock             21r CONDVAR        (0x5e390b274c)              
+  163853  24 io-sock             21r RECEIVE        10                          
+  163853  25 io-sock             21r RECEIVE        2                           
+  163853  26 io-sock             21r RECEIVE        1                           
+  163853  27 io-sock             21r RECEIVE        1                           
+  163853  28 io-sock             21r RECEIVE        2                           
+  163853  29 io-sock             21r RECEIVE        2                           
+  163853  30 io-sock             21r SEM            5e390511d8                  
+  163853  31 io-sock             21r SEM            5e390510d8                  
+  163853  32 io-sock             21r SEM            5e39050ed8                  
+  163853  33 io-sock             21r SEM            5e39050ad8                  
+  163853  34 io-sock             21r RECEIVE        1                           
+  163853  35 io-sock             21r INTR                                       
+  163853  36 io-sock             21r INTR                                       
+  163853  37 io-sock             21r INTR                                       
+  163853  38 io-sock             21r SEM            5e390504d8                  
+  163853  39 io-sock             21r SEM            5e390503d8                  
+  163853  40 io-sock             21r RECEIVE        1                           
+  163853  41 io-sock             21r RECEIVE        1                           
+  163853  42 io-sock             21r RECEIVE        2                           
+  225297   1 dhcpcd              10r SIGWAITINFO                                
+  253966   1 qconn               10r SIGWAITINFO                                
+  253966   2 qconn               10r RECEIVE        1                           
+  258063   1 mqueue              10r RECEIVE        1                           
+  282642   1 sshd                10r SIGWAITINFO                                
+  282643   1 io-usb-otg          10r SIGWAITINFO                                
+  282643   2 io-usb-otg          10r CONDVAR        (0x5bfa2348e0)              
+  282643   3 io-usb-otg          10r CONDVAR        (0x5bfa235400)              
+  282643   4 io-usb-otg          10r CONDVAR        (0x5bfa235f20)              
+  282643   5 io-usb-otg          21r RECEIVE        1                           
+  282643   6 io-usb-otg          10r RECEIVE        2                           
+  282643   7 io-usb-otg          21r RECEIVE        1                           
+  282643   8 io-usb-otg          21r RECEIVE        1                           
+ 1294352   1 sshd-session        10r SIGWAITINFO                                
+ 1310722   1 sshd-session        10r SIGWAITINFO                                
+ 1310740   1 sh                  10r SIGSUSPEND                                 
+ 1314837   1 pidin               10r REPLY          1                           

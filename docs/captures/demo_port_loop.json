@@ -1,0 +1,923 @@
+{
+  "script": "demo_port_loop",
+  "captured_at": "2026-11-29T19:05:16+0000",
+  "results": [
+    {
+      "step": "flags <sys/epoll.h> / epoll_create1",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "flags sched_setaffinity / cpu_set_t",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "flags missing -lsocket",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "rule for 'epoll_create1'",
+      "status": "PASS",
+      "detail": "QNX8-EPOLL-002: Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with "
+    },
+    {
+      "step": "rule for 'sched_setaffinity'",
+      "status": "PASS",
+      "detail": "QNX8-AFFINITY-004: #include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) f"
+    },
+    {
+      "step": "rule for \"undefined reference to `socket'\"",
+      "status": "PASS",
+      "detail": "QNX8-SOCK-001: Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMak"
+    },
+    {
+      "step": "build fails on QNX",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "diagnostic mapped to QNX8-EPOLL-002",
+      "status": "PASS",
+      "detail": "sys/epoll.h: No such file or directory"
+    },
+    {
+      "step": "link fails without QNX libraries",
+      "status": "PASS",
+      "detail": "QNX8-SLOG2-008, QNX8-SOCK-001"
+    },
+    {
+      "step": "undefined socket symbols -> QNX8-SOCK-001 (-lsocket)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "undefined slog2 symbols -> QNX8-SLOG2-008 (-lslog2)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "qcc build succeeds",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "QNX ELF artifact",
+      "status": "PASS",
+      "detail": "[{'path': '/tmp/qnx-mcp-demo-r4vs409n/ring_server/ring_server', 'qnx_elf': True, 'machine': 'x86_64', 'type': 'DYN', 'interpreter': '/usr/lib/ldqnx-64.so.2', 'note': 'QNX ELF for x86_64'}]"
+    },
+    {
+      "step": "no error-severity findings remain",
+      "status": "PASS",
+      "detail": "0 findings total"
+    },
+    {
+      "step": "exit code 0",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "all datagrams round-tripped via io-sock",
+      "status": "PASS",
+      "detail": "ring_server on QNX: port=33670 runmask=0x1 sent=5 received=5 OK"
+    },
+    {
+      "step": "spawned in background",
+      "status": "PASS",
+      "detail": "pid=2158613"
+    },
+    {
+      "step": "ring_server threads visible",
+      "status": "PASS",
+      "detail": "{'thread_count': 2, 'process_count': 1, 'states': {'NANOSLEEP': 1, 'SIGWAITINFO': 1}}"
+    },
+    {
+      "step": "receiver at explicit SCHED_RR priority 15",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "ring_server slog2 entries",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "completion logged",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "transcript": [
+    {
+      "tool": "qnx_port_audit",
+      "arguments": {
+        "repo_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server"
+      },
+      "is_error": false,
+      "response": {
+        "repo_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server",
+        "finding_count": 8,
+        "summary": {
+          "by_severity": {
+            "info": 1,
+            "error": 7
+          },
+          "by_rule": {
+            "QNX8-AFFINITY-004": 4,
+            "QNX8-EPOLL-002": 2,
+            "QNX8-QNXSOURCE-031": 1,
+            "QNX8-SOCK-001": 1
+          }
+        },
+        "findings": [
+          {
+            "file": "ring_server.c",
+            "line": 5,
+            "snippet": "#define _GNU_SOURCE",
+            "rule_id": "QNX8-QNXSOURCE-031",
+            "severity": "info",
+            "category": "build-system",
+            "title": "_GNU_SOURCE does not unlock QNX extensions; strict -std=c99/c11 hides them",
+            "qnx8_fix": "Add -D_QNX_SOURCE to CFLAGS/CXXFLAGS (CMake: add_compile_definitions(_QNX_SOURCE)), or use -std=gnu11/gnu++17."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 12,
+            "snippet": "#include <sys/epoll.h>",
+            "rule_id": "QNX8-EPOLL-002",
+            "severity": "error",
+            "category": "event-loop",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 17,
+            "snippet": "cpu_set_t cpuset;",
+            "rule_id": "QNX8-AFFINITY-004",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 18,
+            "snippet": "CPU_ZERO(&cpuset);",
+            "rule_id": "QNX8-AFFINITY-004",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 19,
+            "snippet": "CPU_SET(0, &cpuset);",
+            "rule_id": "QNX8-AFFINITY-004",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 20,
+            "snippet": "sched_setaffinity(0, sizeof(cpuset), &cpuset);",
+            "rule_id": "QNX8-AFFINITY-004",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 28,
+            "snippet": "int ep = epoll_create1(0);",
+            "rule_id": "QNX8-EPOLL-002",
+            "severity": "error",
+            "category": "event-loop",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "Makefile",
+            "line": 11,
+            "snippet": "$(CC) $(CFLAGS) $< -o $@",
+            "rule_id": "QNX8-SOCK-001",
+            "severity": "error",
+            "category": "networking",
+            "title": "Missing -lsocket linker flag for QNX io-sock",
+            "qnx8_fix": "Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMake.",
+            "message": "sources call socket APIs but no build file links -lsocket",
+            "evidence": {
+              "file": "ring_server.c",
+              "line": 22,
+              "snippet": "int sock = socket(AF_INET, SOCK_DGRAM, 0);"
+            }
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "tool": "qnx_lookup_porting_rule",
+      "arguments": {
+        "query": "epoll_create1",
+        "limit": 1
+      },
+      "is_error": false,
+      "response": {
+        "query": "epoll_create1",
+        "rule_count": 35,
+        "match_count": 1,
+        "matches": [
+          {
+            "id": "QNX8-EPOLL-002",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "category": "event-loop",
+            "severity": "error",
+            "explanation": "QNX OS 8.0 does not implement epoll_create/epoll_ctl/epoll_wait or <sys/epoll.h>. POSIX poll()/select() work on sockets, pipes and resource-manager fds.",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel.",
+            "source_pattern": "(<sys/epoll\\.h>|\\bepoll_(create1?|ctl|wait|pwait)\\b|\\bEPOLL(IN|OUT|ERR|HUP|ET|_CTL_\\w+)\\b)",
+            "diag_pattern": "(sys/epoll\\.h|epoll_create1?|epoll_ctl|epoll_wait)",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "epoll",
+              "event loop",
+              "poll",
+              "select",
+              "ionotify"
+            ],
+            "example": "#include <sys/epoll.h>",
+            "diag_example": "ring_server.c:11:10: fatal error: sys/epoll.h: No such file or directory",
+            "fix_snippet": "struct pollfd pfd = { .fd = sock, .events = POLLIN };\nint n = poll(&pfd, 1, timeout_ms);",
+            "docs": "",
+            "match_strings": false,
+            "score": 12
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_lookup_porting_rule",
+      "arguments": {
+        "query": "sched_setaffinity",
+        "limit": 1
+      },
+      "is_error": false,
+      "response": {
+        "query": "sched_setaffinity",
+        "rule_count": 35,
+        "match_count": 1,
+        "matches": [
+          {
+            "id": "QNX8-AFFINITY-004",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "category": "scheduling",
+            "severity": "error",
+            "explanation": "QNX has no sched_setaffinity()/pthread_setaffinity_np()/cpu_set_t. Thread affinity is a runmask bitmask set with ThreadCtl(); an inherit mask controls child threads.",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask.",
+            "source_pattern": "\\b(sched_setaffinity|sched_getaffinity|pthread_setaffinity_np|pthread_getaffinity_np|pthread_attr_setaffinity_np|cpu_set_t|CPU_SET|CPU_ZERO)\\b",
+            "diag_pattern": "\\b(sched_setaffinity|pthread_setaffinity_np|cpu_set_t|CPU_ZERO)\\b",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "affinity",
+              "cpu",
+              "core",
+              "runmask",
+              "pin",
+              "cpu_set_t",
+              "ThreadCtl"
+            ],
+            "example": "sched_setaffinity(0, sizeof(cpuset), &cpuset);",
+            "diag_example": "ring_server.c:15:5: error: unknown type name 'cpu_set_t'",
+            "fix_snippet": "if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)0x1) == -1) perror(\"ThreadCtl\");",
+            "docs": "",
+            "match_strings": false,
+            "score": 23
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_lookup_porting_rule",
+      "arguments": {
+        "query": "undefined reference to `socket'",
+        "limit": 1
+      },
+      "is_error": false,
+      "response": {
+        "query": "undefined reference to `socket'",
+        "rule_count": 35,
+        "match_count": 1,
+        "matches": [
+          {
+            "id": "QNX8-SOCK-001",
+            "title": "Missing -lsocket linker flag for QNX io-sock",
+            "category": "networking",
+            "severity": "error",
+            "explanation": "On Linux the BSD socket API is part of glibc. On QNX OS 8.0 socket(), bind(), getaddrinfo() etc. live in libsocket, the client library for the io-sock network stack, so links fail with 'undefined reference to socket'.",
+            "qnx8_fix": "Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMake.",
+            "source_pattern": null,
+            "diag_pattern": "undefined reference to [`'\\\"]?(socket|bind|listen|accept4?|connect|recv|recvfrom|recvmsg|send|sendto|sendmsg|setsockopt|getsockopt|getaddrinfo|freeaddrinfo|gai_strerror|getnameinfo|gethostbyname|inet_pton|inet_ntop|inet_addr|inet_ntoa|getifaddrs|if_nametoindex|shutdown)\\b",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "io-sock",
+              "libsocket",
+              "-lsocket",
+              "socket",
+              "linker",
+              "undefined reference"
+            ],
+            "example": "",
+            "diag_example": "ring_server.c:(.text.startup+0x3a): undefined reference to `socket'",
+            "fix_snippet": "LDLIBS += -lsocket",
+            "docs": "",
+            "match_strings": false,
+            "score": 10
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_compile",
+      "arguments": {
+        "project_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server",
+        "clean_first": true
+      },
+      "is_error": false,
+      "response": {
+        "ok": false,
+        "returncode": 2,
+        "stdout": "qcc -Vgcc_ntox86_64 -O2 -Wall ring_server.c -o ring_server\n",
+        "stderr": "ring_server.c:12:10: fatal error: sys/epoll.h: No such file or directory\n   12 | #include <sys/epoll.h>\n      |          ^~~~~~~~~~~~~\ncompilation terminated.\nmake: *** [Makefile:11: ring_server] Error 1\n",
+        "diagnostics": [
+          {
+            "file": "ring_server.c",
+            "line": 12,
+            "col": 10,
+            "level": "fatal error",
+            "message": "sys/epoll.h: No such file or directory",
+            "rule_ids": [
+              "QNX8-EPOLL-002"
+            ]
+          }
+        ],
+        "error_count": 1,
+        "warning_count": 0,
+        "porting_hints": [
+          {
+            "id": "QNX8-EPOLL-002",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "category": "event-loop",
+            "severity": "error",
+            "explanation": "QNX OS 8.0 does not implement epoll_create/epoll_ctl/epoll_wait or <sys/epoll.h>. POSIX poll()/select() work on sockets, pipes and resource-manager fds.",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel.",
+            "source_pattern": "(<sys/epoll\\.h>|\\bepoll_(create1?|ctl|wait|pwait)\\b|\\bEPOLL(IN|OUT|ERR|HUP|ET|_CTL_\\w+)\\b)",
+            "diag_pattern": "(sys/epoll\\.h|epoll_create1?|epoll_ctl|epoll_wait)",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "epoll",
+              "event loop",
+              "poll",
+              "select",
+              "ionotify"
+            ],
+            "example": "#include <sys/epoll.h>",
+            "diag_example": "ring_server.c:11:10: fatal error: sys/epoll.h: No such file or directory",
+            "fix_snippet": "struct pollfd pfd = { .fd = sock, .events = POLLIN };\nint n = poll(&pfd, 1, timeout_ms);",
+            "docs": "",
+            "match_strings": false
+          }
+        ],
+        "project_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server",
+        "arch": "x86_64",
+        "artifacts": [],
+        "next_step": "Apply the qnx8_fix of each porting hint, then call qnx_compile again."
+      }
+    },
+    {
+      "tool": "qnx_compile",
+      "arguments": {
+        "project_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server",
+        "clean_first": true
+      },
+      "is_error": false,
+      "response": {
+        "ok": false,
+        "returncode": 2,
+        "stdout": "qcc -Vgcc_ntox86_64 -O2 -Wall ring_server.c -o ring_server\n",
+        "stderr": "/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/file9N6L5G_qcc_1280674/ring_server.o: in function `rx_thread':\nring_server.c:(.text+0xc9): undefined reference to `recv'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text+0x10e): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text+0x153): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/file9N6L5G_qcc_1280674/ring_server.o: in function `main':\nring_server.c:(.text.startup+0x188): undefined reference to `slog2_register'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x1cd): undefined reference to `socket'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x217): undefined reference to `bind'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x234): undefined reference to `getsockname'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x312): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x323): undefined reference to `socket'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x390): undefined reference to `sendto'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x3c3): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x44b): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x4a0): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x52d): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x598): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/file9N6L5G_qcc_1280674/ring_server.o:ring_server.c:(.text.startup+0x606): more undefined references to `slog2f' follow\nmake: *** [Makefile:11: ring_server] Error 1\n",
+        "diagnostics": [
+          {
+            "file": "ring_server.c",
+            "line": 0,
+            "col": 0,
+            "level": "linker error",
+            "message": "undefined reference to `recv'",
+            "rule_ids": [
+              "QNX8-SOCK-001"
+            ]
+          },
+          {
+            "file": "ring_server.c",
+            "line": 0,
+            "col": 0,
+            "level": "linker error",
+            "message": "undefined reference to `slog2_register'",
+            "rule_ids": [
+              "QNX8-SLOG2-008"
+            ]
+          }
+        ],
+        "error_count": 2,
+        "warning_count": 0,
+        "porting_hints": [
+          {
+            "id": "QNX8-SOCK-001",
+            "title": "Missing -lsocket linker flag for QNX io-sock",
+            "category": "networking",
+            "severity": "error",
+            "explanation": "On Linux the BSD socket API is part of glibc. On QNX OS 8.0 socket(), bind(), getaddrinfo() etc. live in libsocket, the client library for the io-sock network stack, so links fail with 'undefined reference to socket'.",
+            "qnx8_fix": "Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMake.",
+            "source_pattern": null,
+            "diag_pattern": "undefined reference to [`'\\\"]?(socket|bind|listen|accept4?|connect|recv|recvfrom|recvmsg|send|sendto|sendmsg|setsockopt|getsockopt|getaddrinfo|freeaddrinfo|gai_strerror|getnameinfo|gethostbyname|inet_pton|inet_ntop|inet_addr|inet_ntoa|getifaddrs|if_nametoindex|shutdown)\\b",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "io-sock",
+              "libsocket",
+              "-lsocket",
+              "socket",
+              "linker",
+              "undefined reference"
+            ],
+            "example": "",
+            "diag_example": "ring_server.c:(.text.startup+0x3a): undefined reference to `socket'",
+            "fix_snippet": "LDLIBS += -lsocket",
+            "docs": "",
+            "match_strings": false
+          },
+          {
+            "id": "QNX8-SLOG2-008",
+            "title": "Missing -lslog2 linker flag",
+            "category": "build-system",
+            "severity": "error",
+            "explanation": "QNX structured logging (slog2_register, slog2f, slog2c) lives in libslog2, not libc.",
+            "qnx8_fix": "Add `-lslog2` to LDLIBS (CMake: target_link_libraries(<tgt> PRIVATE slog2)).",
+            "source_pattern": null,
+            "diag_pattern": "undefined reference to [`'\\\"]?slog2\\w*",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "slog2",
+              "logging",
+              "slog2info",
+              "-lslog2",
+              "linker"
+            ],
+            "example": "",
+            "diag_example": "main.c:(.text+0x51): undefined reference to `slog2_register'",
+            "fix_snippet": "LDLIBS += -lslog2",
+            "docs": "",
+            "match_strings": false
+          }
+        ],
+        "project_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server",
+        "arch": "x86_64",
+        "artifacts": [],
+        "next_step": "Apply the qnx8_fix of each porting hint, then call qnx_compile again."
+      }
+    },
+    {
+      "tool": "qnx_compile",
+      "arguments": {
+        "project_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server",
+        "clean_first": true
+      },
+      "is_error": false,
+      "response": {
+        "ok": true,
+        "returncode": 0,
+        "stdout": "qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -std=gnu11 -D_QNX_SOURCE ring_server.c -o ring_server -lsocket -lslog2\n",
+        "stderr": "",
+        "diagnostics": [],
+        "error_count": 0,
+        "warning_count": 0,
+        "porting_hints": [],
+        "project_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server",
+        "arch": "x86_64",
+        "artifacts": [
+          {
+            "path": "/tmp/qnx-mcp-demo-r4vs409n/ring_server/ring_server",
+            "qnx_elf": true,
+            "machine": "x86_64",
+            "type": "DYN",
+            "interpreter": "/usr/lib/ldqnx-64.so.2",
+            "note": "QNX ELF for x86_64"
+          }
+        ],
+        "next_step": "Deploy an artifact with qnx_deploy_and_run."
+      }
+    },
+    {
+      "tool": "qnx_port_audit",
+      "arguments": {
+        "repo_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server"
+      },
+      "is_error": false,
+      "response": {
+        "repo_dir": "/tmp/qnx-mcp-demo-r4vs409n/ring_server",
+        "finding_count": 0,
+        "summary": {
+          "by_severity": {},
+          "by_rule": {}
+        },
+        "findings": [],
+        "truncated": false
+      }
+    },
+    {
+      "tool": "qnx_deploy_and_run",
+      "arguments": {
+        "local_binary": "/tmp/qnx-mcp-demo-r4vs409n/ring_server/ring_server",
+        "args": [
+          "-n",
+          "5",
+          "-i",
+          "50"
+        ]
+      },
+      "is_error": false,
+      "response": {
+        "remote_binary": "/data/qnx-mcp/ring_server",
+        "upload_method": "scp",
+        "elf_check": {
+          "ok": true,
+          "reason": "QNX ELF for x86_64",
+          "elf": {
+            "path": "/tmp/qnx-mcp-demo-r4vs409n/ring_server/ring_server",
+            "class": "ELF64",
+            "endianness": "little",
+            "type": "DYN",
+            "machine": "x86_64",
+            "e_machine": 62,
+            "osabi": 0,
+            "interpreter": "/usr/lib/ldqnx-64.so.2",
+            "note_owners": [
+              "GNU",
+              "QNX"
+            ],
+            "is_qnx": true,
+            "is_linux": false,
+            "file_description": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=d369a44ea5b7b7eba8b332eca7b0898f, with debug_info, not stripped"
+          }
+        },
+        "stage": "exec",
+        "ok": true,
+        "returncode": 0,
+        "stdout": "ring_server on QNX: port=33670 runmask=0x1 sent=5 received=5 OK\n",
+        "stderr": "",
+        "transport_error": false
+      }
+    },
+    {
+      "tool": "qnx_deploy_and_run",
+      "arguments": {
+        "local_binary": "/tmp/qnx-mcp-demo-r4vs409n/ring_server/ring_server",
+        "background": true,
+        "args": [
+          "-n",
+          "3",
+          "-i",
+          "200",
+          "-H",
+          "5000"
+        ]
+      },
+      "is_error": false,
+      "response": {
+        "remote_binary": "/data/qnx-mcp/ring_server",
+        "upload_method": "scp",
+        "elf_check": {
+          "ok": true,
+          "reason": "QNX ELF for x86_64",
+          "elf": {
+            "path": "/tmp/qnx-mcp-demo-r4vs409n/ring_server/ring_server",
+            "class": "ELF64",
+            "endianness": "little",
+            "type": "DYN",
+            "machine": "x86_64",
+            "e_machine": 62,
+            "osabi": 0,
+            "interpreter": "/usr/lib/ldqnx-64.so.2",
+            "note_owners": [
+              "GNU",
+              "QNX"
+            ],
+            "is_qnx": true,
+            "is_linux": false,
+            "file_description": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=d369a44ea5b7b7eba8b332eca7b0898f, with debug_info, not stripped"
+          }
+        },
+        "stage": "spawn",
+        "ok": true,
+        "returncode": 0,
+        "stdout": "__QNXMCP_PID__=2158613\n",
+        "stderr": "",
+        "transport_error": false,
+        "background": true,
+        "pid": 2158613,
+        "output_file": "/data/qnx-mcp/ring_server.out"
+      }
+    },
+    {
+      "tool": "qnx_inspect_pidin",
+      "arguments": {
+        "pid": 2158613
+      },
+      "is_error": false,
+      "response": {
+        "ok": true,
+        "count": 2,
+        "summary": {
+          "thread_count": 2,
+          "process_count": 1,
+          "states": {
+            "NANOSLEEP": 1,
+            "SIGWAITINFO": 1
+          }
+        },
+        "threads": [
+          {
+            "pid": 2158613,
+            "tid": 1,
+            "name": "ring_server",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "NANOSLEEP",
+            "blocked_on": ""
+          },
+          {
+            "pid": 2158613,
+            "tid": 2,
+            "name": "ring_server",
+            "priority": "15r",
+            "priority_num": 15,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_read_slog2",
+      "arguments": {
+        "buffer_filter": "ring_server",
+        "tail": 20
+      },
+      "is_error": false,
+      "response": {
+        "ok": true,
+        "count": 20,
+        "parsed_count": 20,
+        "entries": [
+          {
+            "timestamp": "Nov 29 19:04:03.691",
+            "buffer_set": "ring_server",
+            "pid": 1654804,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 4,
+            "message": "ring_server: done sent=3 received=3",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:04:28.108",
+            "buffer_set": "ring_server",
+            "pid": 1789976,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 1,
+            "message": "ring_server: started pid=1789976 port=23969 runmask=0x1 count=3",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:04:28.112",
+            "buffer_set": "ring_server",
+            "pid": 1789976,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #1 'ring 0'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:04:28.314",
+            "buffer_set": "ring_server",
+            "pid": 1789976,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #2 'ring 1'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:04:28.517",
+            "buffer_set": "ring_server",
+            "pid": 1789976,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #3 'ring 2'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:04:28.720",
+            "buffer_set": "ring_server",
+            "pid": 1789976,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 3,
+            "message": "ring_server: holding 5000 ms for inspection",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:04:33.727",
+            "buffer_set": "ring_server",
+            "pid": 1789976,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 4,
+            "message": "ring_server: done sent=3 received=3",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:02.078",
+            "buffer_set": "ring_server",
+            "pid": 2035733,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 1,
+            "message": "ring_server: started pid=2035733 port=33670 runmask=0x1 count=5",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:02.083",
+            "buffer_set": "ring_server",
+            "pid": 2035733,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #1 'ring 0'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:02.134",
+            "buffer_set": "ring_server",
+            "pid": 2035733,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #2 'ring 1'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:02.186",
+            "buffer_set": "ring_server",
+            "pid": 2035733,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #3 'ring 2'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:02.239",
+            "buffer_set": "ring_server",
+            "pid": 2035733,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #4 'ring 3'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:02.291",
+            "buffer_set": "ring_server",
+            "pid": 2035733,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #5 'ring 4'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:02.346",
+            "buffer_set": "ring_server",
+            "pid": 2035733,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 4,
+            "message": "ring_server: done sent=5 received=5",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:06.293",
+            "buffer_set": "ring_server",
+            "pid": 2158613,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 1,
+            "message": "ring_server: started pid=2158613 port=31432 runmask=0x1 count=3",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:06.298",
+            "buffer_set": "ring_server",
+            "pid": 2158613,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #1 'ring 0'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:06.503",
+            "buffer_set": "ring_server",
+            "pid": 2158613,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #2 'ring 1'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:06.705",
+            "buffer_set": "ring_server",
+            "pid": 2158613,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 2,
+            "message": "ring_server: rx #3 'ring 2'",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:06.905",
+            "buffer_set": "ring_server",
+            "pid": 2158613,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 3,
+            "message": "ring_server: holding 5000 ms for inspection",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:05:11.914",
+            "buffer_set": "ring_server",
+            "pid": 2158613,
+            "buffer": "ring",
+            "severity": null,
+            "severity_level": null,
+            "code": 4,
+            "message": "ring_server: done sent=3 received=3",
+            "parsed": true
+          }
+        ]
+      }
+    }
+  ]
+}

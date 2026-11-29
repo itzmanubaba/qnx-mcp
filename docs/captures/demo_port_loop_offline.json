@@ -1,0 +1,298 @@
+{
+  "script": "demo_port_loop_offline",
+  "captured_at": "2026-11-29T17:55:14+0000",
+  "results": [
+    {
+      "step": "flags <sys/epoll.h> / epoll_create1",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "flags sched_setaffinity / cpu_set_t",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "flags missing -lsocket",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "rule for 'epoll_create1'",
+      "status": "PASS",
+      "detail": "QNX8-EPOLL-002: Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with "
+    },
+    {
+      "step": "rule for 'sched_setaffinity'",
+      "status": "PASS",
+      "detail": "QNX8-AFFINITY-004: #include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) f"
+    },
+    {
+      "step": "rule for \"undefined reference to `socket'\"",
+      "status": "PASS",
+      "detail": "QNX8-SOCK-001: Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMak"
+    },
+    {
+      "step": "no error-severity findings remain",
+      "status": "PASS",
+      "detail": "0 findings total"
+    }
+  ],
+  "transcript": [
+    {
+      "tool": "qnx_port_audit",
+      "arguments": {
+        "repo_dir": "/tmp/qnx-mcp-demo-etsfyefn/ring_server"
+      },
+      "is_error": false,
+      "response": {
+        "repo_dir": "/tmp/qnx-mcp-demo-etsfyefn/ring_server",
+        "finding_count": 8,
+        "summary": {
+          "by_severity": {
+            "info": 1,
+            "error": 7
+          },
+          "by_rule": {
+            "QNX8-AFFINITY-004": 4,
+            "QNX8-EPOLL-002": 2,
+            "QNX8-QNXSOURCE-031": 1,
+            "QNX8-SOCK-001": 1
+          }
+        },
+        "findings": [
+          {
+            "file": "ring_server.c",
+            "line": 5,
+            "snippet": "#define _GNU_SOURCE",
+            "rule_id": "QNX8-QNXSOURCE-031",
+            "severity": "info",
+            "category": "build-system",
+            "title": "_GNU_SOURCE does not unlock QNX extensions; strict -std=c99/c11 hides them",
+            "qnx8_fix": "Add -D_QNX_SOURCE to CFLAGS/CXXFLAGS (CMake: add_compile_definitions(_QNX_SOURCE)), or use -std=gnu11/gnu++17."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 12,
+            "snippet": "#include <sys/epoll.h>",
+            "rule_id": "QNX8-EPOLL-002",
+            "severity": "error",
+            "category": "event-loop",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 17,
+            "snippet": "cpu_set_t cpuset;",
+            "rule_id": "QNX8-AFFINITY-004",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 18,
+            "snippet": "CPU_ZERO(&cpuset);",
+            "rule_id": "QNX8-AFFINITY-004",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 19,
+            "snippet": "CPU_SET(0, &cpuset);",
+            "rule_id": "QNX8-AFFINITY-004",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 20,
+            "snippet": "sched_setaffinity(0, sizeof(cpuset), &cpuset);",
+            "rule_id": "QNX8-AFFINITY-004",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 28,
+            "snippet": "int ep = epoll_create1(0);",
+            "rule_id": "QNX8-EPOLL-002",
+            "severity": "error",
+            "category": "event-loop",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "Makefile",
+            "line": 11,
+            "snippet": "$(CC) $(CFLAGS) $< -o $@",
+            "rule_id": "QNX8-SOCK-001",
+            "severity": "error",
+            "category": "networking",
+            "title": "Missing -lsocket linker flag for QNX io-sock",
+            "qnx8_fix": "Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMake.",
+            "message": "sources call socket APIs but no build file links -lsocket",
+            "evidence": {
+              "file": "ring_server.c",
+              "line": 22,
+              "snippet": "int sock = socket(AF_INET, SOCK_DGRAM, 0);"
+            }
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "tool": "qnx_lookup_porting_rule",
+      "arguments": {
+        "query": "epoll_create1",
+        "limit": 1
+      },
+      "is_error": false,
+      "response": {
+        "query": "epoll_create1",
+        "rule_count": 35,
+        "match_count": 1,
+        "matches": [
+          {
+            "id": "QNX8-EPOLL-002",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "category": "event-loop",
+            "severity": "error",
+            "explanation": "QNX OS 8.0 does not implement epoll_create/epoll_ctl/epoll_wait or <sys/epoll.h>. POSIX poll()/select() work on sockets, pipes and resource-manager fds.",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel.",
+            "source_pattern": "(<sys/epoll\\.h>|\\bepoll_(create1?|ctl|wait|pwait)\\b|\\bEPOLL(IN|OUT|ERR|HUP|ET|_CTL_\\w+)\\b)",
+            "diag_pattern": "(sys/epoll\\.h|epoll_create1?|epoll_ctl|epoll_wait)",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "epoll",
+              "event loop",
+              "poll",
+              "select",
+              "ionotify"
+            ],
+            "example": "#include <sys/epoll.h>",
+            "diag_example": "ring_server.c:11:10: fatal error: sys/epoll.h: No such file or directory",
+            "fix_snippet": "struct pollfd pfd = { .fd = sock, .events = POLLIN };\nint n = poll(&pfd, 1, timeout_ms);",
+            "docs": "",
+            "match_strings": false,
+            "score": 12
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_lookup_porting_rule",
+      "arguments": {
+        "query": "sched_setaffinity",
+        "limit": 1
+      },
+      "is_error": false,
+      "response": {
+        "query": "sched_setaffinity",
+        "rule_count": 35,
+        "match_count": 1,
+        "matches": [
+          {
+            "id": "QNX8-AFFINITY-004",
+            "title": "Linux CPU affinity API (cpu_set_t) differs on QNX 8.0",
+            "category": "scheduling",
+            "severity": "error",
+            "explanation": "QNX has no sched_setaffinity()/pthread_setaffinity_np()/cpu_set_t. Thread affinity is a runmask bitmask set with ThreadCtl(); an inherit mask controls child threads.",
+            "qnx8_fix": "#include <sys/neutrino.h> and call ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) for the calling thread, or _NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT with a struct _thread_runmask (RMSK_SET()) to also set the inherit mask.",
+            "source_pattern": "\\b(sched_setaffinity|sched_getaffinity|pthread_setaffinity_np|pthread_getaffinity_np|pthread_attr_setaffinity_np|cpu_set_t|CPU_SET|CPU_ZERO)\\b",
+            "diag_pattern": "\\b(sched_setaffinity|pthread_setaffinity_np|cpu_set_t|CPU_ZERO)\\b",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "affinity",
+              "cpu",
+              "core",
+              "runmask",
+              "pin",
+              "cpu_set_t",
+              "ThreadCtl"
+            ],
+            "example": "sched_setaffinity(0, sizeof(cpuset), &cpuset);",
+            "diag_example": "ring_server.c:15:5: error: unknown type name 'cpu_set_t'",
+            "fix_snippet": "if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)0x1) == -1) perror(\"ThreadCtl\");",
+            "docs": "",
+            "match_strings": false,
+            "score": 23
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_lookup_porting_rule",
+      "arguments": {
+        "query": "undefined reference to `socket'",
+        "limit": 1
+      },
+      "is_error": false,
+      "response": {
+        "query": "undefined reference to `socket'",
+        "rule_count": 35,
+        "match_count": 1,
+        "matches": [
+          {
+            "id": "QNX8-SOCK-001",
+            "title": "Missing -lsocket linker flag for QNX io-sock",
+            "category": "networking",
+            "severity": "error",
+            "explanation": "On Linux the BSD socket API is part of glibc. On QNX OS 8.0 socket(), bind(), getaddrinfo() etc. live in libsocket, the client library for the io-sock network stack, so links fail with 'undefined reference to socket'.",
+            "qnx8_fix": "Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMake.",
+            "source_pattern": null,
+            "diag_pattern": "undefined reference to [`'\\\"]?(socket|bind|listen|accept4?|connect|recv|recvfrom|recvmsg|send|sendto|sendmsg|setsockopt|getsockopt|getaddrinfo|freeaddrinfo|gai_strerror|getnameinfo|gethostbyname|inet_pton|inet_ntop|inet_addr|inet_ntoa|getifaddrs|if_nametoindex|shutdown)\\b",
+            "applies_to": [
+              "source"
+            ],
+            "keywords": [
+              "io-sock",
+              "libsocket",
+              "-lsocket",
+              "socket",
+              "linker",
+              "undefined reference"
+            ],
+            "example": "",
+            "diag_example": "ring_server.c:(.text.startup+0x3a): undefined reference to `socket'",
+            "fix_snippet": "LDLIBS += -lsocket",
+            "docs": "",
+            "match_strings": false,
+            "score": 10
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_port_audit",
+      "arguments": {
+        "repo_dir": "/tmp/qnx-mcp-demo-etsfyefn/ring_server"
+      },
+      "is_error": false,
+      "response": {
+        "repo_dir": "/tmp/qnx-mcp-demo-etsfyefn/ring_server",
+        "finding_count": 0,
+        "summary": {
+          "by_severity": {},
+          "by_rule": {}
+        },
+        "findings": [],
+        "truncated": false
+      }
+    }
+  ]
+}

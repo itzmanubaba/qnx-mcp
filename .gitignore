@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+samples/*/hello_rt
+samples/*/ring_server
+docs/captures/*-failed.json
+docs/captures/*-not-ready.json
+docs/captures/*.server-stderr.log

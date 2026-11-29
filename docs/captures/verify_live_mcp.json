@@ -1,0 +1,2295 @@
+{
+  "script": "verify_live_mcp",
+  "captured_at": "2026-11-29T19:03:20+0000",
+  "results": [
+    {
+      "step": "10 tools registered",
+      "status": "PASS",
+      "detail": "qnx_env_check, qnx_compile, qnx_generate_cmake_toolchain, qnx_port_audit, qnx_lookup_porting_rule, qnx_deploy_and_run, qnx_inspect_pidin, qnx_read_slog2, qnx_capture_trace, qnx_qemu_status"
+    },
+    {
+      "step": "resources + prompt",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "host SDP 8.0 toolchain",
+      "status": "PASS",
+      "detail": "/root/qnx800/host/linux/x86_64/usr/bin/qcc"
+    },
+    {
+      "step": "qcc offers gcc_ntox86_64",
+      "status": "PASS",
+      "detail": "gcc_ntoaarch64le, gcc_ntoaarch64le_cxx, gcc_ntoaarch64le_gpp, gcc_ntox86_64, gcc_ntox86_64_cxx, gcc_ntox86_64_gpp"
+    },
+    {
+      "step": "target is QNX 8.0",
+      "status": "PASS",
+      "detail": "QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+    },
+    {
+      "step": "SSH reachable",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "uname reports QNX 8.x",
+      "status": "PASS",
+      "detail": "8.0.0"
+    },
+    {
+      "step": "io-sock running",
+      "status": "PASS",
+      "detail": "['163853 io-sock']"
+    },
+    {
+      "step": "non-loopback interface up",
+      "status": "PASS",
+      "detail": "lo0=['127.0.0.1'], vtnet0=['10.0.2.15']"
+    },
+    {
+      "step": "/data filesystem visible",
+      "status": "PASS",
+      "detail": "[{'filesystem': '/dev/hd0t179', 'size': '63M', 'used': '12M', 'available': '51M', 'use_percent': 20, 'mounted_on': '/data/'}]"
+    },
+    {
+      "step": "qcc build succeeded",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "QNX x86_64 ELF produced",
+      "status": "PASS",
+      "detail": "[{'path': '/root/qnx-mcp/samples/hello_rt/hello_rt', 'qnx_elf': True, 'machine': 'x86_64', 'type': 'DYN', 'interpreter': '/usr/lib/ldqnx-64.so.2', 'note': 'QNX ELF for x86_64'}]"
+    },
+    {
+      "step": "exit code 0",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "pulse round-trip printed",
+      "status": "PASS",
+      "detail": "QNX 8.0 smoke OK: pid=958485 pulse_code=7 pulse_val=0x2026"
+    },
+    {
+      "step": "procnto threads parsed",
+      "status": "PASS",
+      "detail": "{'thread_count': 15, 'process_count': 1, 'states': {'RECEIVE': 7, 'INTR': 4, 'RUNNING': 2, 'READY': 1, 'NANOSLEEP': 1}}"
+    },
+    {
+      "step": "full thread table parsed",
+      "status": "PASS",
+      "detail": "21 processes / 114 threads"
+    },
+    {
+      "step": "hello_rt slog2 entry found",
+      "status": "PASS",
+      "detail": "hello_rt pulse verified: code=7 value=0x2026"
+    },
+    {
+      "step": "slog2 entry structurally parsed",
+      "status": "PASS",
+      "detail": "{'timestamp': 'Nov 29 19:03:03.988', 'buffer_set': 'qnx_mcp_hello', 'pid': 958485, 'buffer': 'smoke', 'severity': None, 'severity_level': None, 'code': 1, 'message': 'hello_rt pulse verified: code=7 value=0x2026', 'parsed': True}"
+    },
+    {
+      "step": "trace captured + decoded",
+      "status": "PASS",
+      "detail": "host traceprinter (QNX SDP 8.0)"
+    },
+    {
+      "step": "kernel events parsed",
+      "status": "PASS",
+      "detail": "24952 events, classes=['THREAD', 'KER_CALL', 'KER_EXIT', 'COMM', 'SYSTEM', 'INTERRUPT']"
+    },
+    {
+      "step": "trace header says QNX 8.x",
+      "status": "PASS",
+      "detail": "{'ver_major': '2', 'ver_minor': '01', 'cpu_num': '2', 'sysname': 'QNX', 'nodename': 'qnxmcp', 'sys_release': '8.0.0', 'machine': 'x86pc', 'tracelogger_args': 'tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev'}"
+    },
+    {
+      "step": "hello_rt visible in trace",
+      "status": "PASS",
+      "detail": "[1146903]"
+    },
+    {
+      "step": "structural advisories returned",
+      "status": "PASS",
+      "detail": "MUTEX_CONTENTION, PRIORITY_INHERITANCE_BOOST, SCHEDULING_CHANGES"
+    }
+  ],
+  "transcript": [
+    {
+      "tool": "qnx_env_check",
+      "arguments": {},
+      "is_error": false,
+      "response": {
+        "sdp_dir": "/root/qnx800",
+        "host_toolchain": {
+          "ok": true,
+          "env_script": "/root/qnx800/qnxsdp-env.sh",
+          "qnx_host": "/root/qnx800/host/linux/x86_64",
+          "qnx_target": "/root/qnx800/target/qnx",
+          "tools": {
+            "qcc": "/root/qnx800/host/linux/x86_64/usr/bin/qcc",
+            "q++": "/root/qnx800/host/linux/x86_64/usr/bin/q++",
+            "mkqnximage": "/root/qnx800/host/common/bin/mkqnximage",
+            "traceprinter": "/root/qnx800/host/linux/x86_64/usr/bin/traceprinter",
+            "x86_64-pc-nto-qnx8.0.0-gcc": "/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-gcc"
+          },
+          "qcc_targets": [
+            "gcc_ntoaarch64le",
+            "gcc_ntoaarch64le_cxx",
+            "gcc_ntoaarch64le_gpp",
+            "gcc_ntox86_64",
+            "gcc_ntox86_64_cxx",
+            "gcc_ntox86_64_gpp"
+          ],
+          "qcc_version_output": "cc: targets available in /root/qnx800/host/linux/x86_64/etc/qcc:\n\t12.2.0,gcc_ntoaarch64le_cxx\n\t12.2.0,gcc_ntoaarch64le_gpp\n\t12.2.0,gcc_ntox86_64_cxx\n\t12.2.0,gcc_ntox86_64_gpp\n\t12.2.0,gcc_ntox86_64\t(default)\n\t12.2.0,gcc_ntoaarch64le",
+          "stderr": ""
+        },
+        "target": {
+          "endpoint": "root@127.0.0.1:2222",
+          "reachable": true,
+          "uname": {
+            "raw": "QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
+            "sysname": "QNX",
+            "nodename": "qnxmcp",
+            "release": "8.0.0",
+            "version": "2026/10/30-09:10:05EDT",
+            "machine": "x86_64",
+            "is_qnx8": true
+          },
+          "remote_workdir": "/data/qnx-mcp",
+          "remote_workdir_exists": false,
+          "stderr": ""
+        },
+        "summary": {
+          "host_sdp_ok": true,
+          "target_ok": true,
+          "target_is_qnx8": true,
+          "ready": true
+        }
+      }
+    },
+    {
+      "tool": "qnx_qemu_status",
+      "arguments": {},
+      "is_error": false,
+      "response": {
+        "endpoint": "root@127.0.0.1:2222",
+        "host_qemu_processes": [
+          {
+            "pid": 1268979,
+            "ssh_forward_ports": [
+              2223
+            ],
+            "serves_configured_port": false,
+            "cwd": "/root/qnxvm-x86_64",
+            "cmdline": "qemu-system-x86_64 -accel tcg -cpu max -smp 2 -m 2048 -nographic -serial mon:stdio -kernel output/ifs.bin -drive file=/root/qnxvm-x86_64/output/disk-qemu.vmdk,if=ide,id=drv0 -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2223-:22,hostfwd=udp:127.0.0.1:5575-:5555 -device virtio-net-pci,netdev=net0"
+          },
+          {
+            "pid": 1276650,
+            "ssh_forward_ports": [
+              2222
+            ],
+            "serves_configured_port": true,
+            "cwd": "/root/qnxvm-mcp",
+            "cmdline": "qemu-system-x86_64 -pidfile output/qemu.pid -nographic -serial mon:stdio -m 2G -smp 2 -cpu max -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=udp:127.0.0.1:5555-:5555,hostfwd=udp:127.0.0.1:5556-:5556 -device virtio-net-pci,netdev=net0 -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 -kernel output/ifs.bin"
+          }
+        ],
+        "vm_dir": null,
+        "ssh_reachable": true,
+        "uname": {
+          "raw": "QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
+          "sysname": "QNX",
+          "nodename": "qnxmcp",
+          "release": "8.0.0",
+          "version": "2026/10/30-09:10:05EDT",
+          "machine": "x86_64",
+          "is_qnx8": true
+        },
+        "data_filesystem": [
+          {
+            "filesystem": "/dev/hd0t179",
+            "size": "63M",
+            "used": "12M",
+            "available": "51M",
+            "use_percent": 20,
+            "mounted_on": "/data/"
+          }
+        ],
+        "interfaces": [
+          {
+            "name": "lo0",
+            "flags": [
+              "UP",
+              "LOOPBACK",
+              "RUNNING",
+              "MULTICAST"
+            ],
+            "mtu": 16384,
+            "inet": [
+              {
+                "addr": "127.0.0.1",
+                "netmask": "0xff000000",
+                "broadcast": null
+              }
+            ],
+            "inet6": [
+              "::1",
+              "fe80::1%lo0"
+            ],
+            "ether": null,
+            "status": null,
+            "up": true
+          },
+          {
+            "name": "vtnet0",
+            "flags": [
+              "UP",
+              "BROADCAST",
+              "RUNNING",
+              "SIMPLEX",
+              "MULTICAST"
+            ],
+            "mtu": 1500,
+            "inet": [
+              {
+                "addr": "10.0.2.15",
+                "netmask": "0xffffff00",
+                "broadcast": "10.0.2.255"
+              }
+            ],
+            "inet6": [
+              "fe80::5054:ff:fe12:3456%vtnet0",
+              "fec0::1175:1a55:bf70:26d7"
+            ],
+            "ether": "52:54:00:12:34:56",
+            "status": "active",
+            "up": true,
+            "media": "Ethernet autoselect (10Gbase-T <full-duplex>)"
+          }
+        ],
+        "io_sock_running": true,
+        "io_sock_process": [
+          "163853 io-sock"
+        ],
+        "network_up": true
+      }
+    },
+    {
+      "tool": "qnx_compile",
+      "arguments": {
+        "project_dir": "/root/qnx-mcp/samples/hello_rt",
+        "clean_first": true
+      },
+      "is_error": false,
+      "response": {
+        "ok": true,
+        "returncode": 0,
+        "stdout": "qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -std=gnu11 main.c -o hello_rt -lslog2\n",
+        "stderr": "",
+        "diagnostics": [],
+        "error_count": 0,
+        "warning_count": 0,
+        "porting_hints": [],
+        "project_dir": "/root/qnx-mcp/samples/hello_rt",
+        "arch": "x86_64",
+        "artifacts": [
+          {
+            "path": "/root/qnx-mcp/samples/hello_rt/hello_rt",
+            "qnx_elf": true,
+            "machine": "x86_64",
+            "type": "DYN",
+            "interpreter": "/usr/lib/ldqnx-64.so.2",
+            "note": "QNX ELF for x86_64"
+          }
+        ],
+        "next_step": "Deploy an artifact with qnx_deploy_and_run."
+      }
+    },
+    {
+      "tool": "qnx_deploy_and_run",
+      "arguments": {
+        "local_binary": "/root/qnx-mcp/samples/hello_rt/hello_rt"
+      },
+      "is_error": false,
+      "response": {
+        "remote_binary": "/data/qnx-mcp/hello_rt",
+        "upload_method": "scp",
+        "elf_check": {
+          "ok": true,
+          "reason": "QNX ELF for x86_64",
+          "elf": {
+            "path": "/root/qnx-mcp/samples/hello_rt/hello_rt",
+            "class": "ELF64",
+            "endianness": "little",
+            "type": "DYN",
+            "machine": "x86_64",
+            "e_machine": 62,
+            "osabi": 0,
+            "interpreter": "/usr/lib/ldqnx-64.so.2",
+            "note_owners": [
+              "GNU",
+              "QNX"
+            ],
+            "is_qnx": true,
+            "is_linux": false,
+            "file_description": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=3a774750c89b431d9e6d49659b644af8, with debug_info, not stripped"
+          }
+        },
+        "stage": "exec",
+        "ok": true,
+        "returncode": 0,
+        "stdout": "QNX 8.0 smoke OK: pid=958485 pulse_code=7 pulse_val=0x2026\n",
+        "stderr": "",
+        "transport_error": false
+      }
+    },
+    {
+      "tool": "qnx_inspect_pidin",
+      "arguments": {
+        "process_filter": "procnto"
+      },
+      "is_error": false,
+      "response": {
+        "ok": true,
+        "count": 15,
+        "summary": {
+          "thread_count": 15,
+          "process_count": 1,
+          "states": {
+            "RECEIVE": 7,
+            "INTR": 4,
+            "RUNNING": 2,
+            "READY": 1,
+            "NANOSLEEP": 1
+          }
+        },
+        "threads": [
+          {
+            "pid": 1,
+            "tid": 1,
+            "name": "procnto-smp-instr",
+            "priority": "0f",
+            "priority_num": 0,
+            "policy": "FIFO",
+            "state": "RUNNING",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 2,
+            "name": "procnto-smp-instr",
+            "priority": "0f",
+            "priority_num": 0,
+            "policy": "FIFO",
+            "state": "READY",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 3,
+            "name": "procnto-smp-instr",
+            "priority": "255i",
+            "priority_num": 255,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 4,
+            "name": "procnto-smp-instr",
+            "priority": "255i",
+            "priority_num": 255,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 5,
+            "name": "procnto-smp-instr",
+            "priority": "254i",
+            "priority_num": 254,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 6,
+            "name": "procnto-smp-instr",
+            "priority": "254i",
+            "priority_num": 254,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 7,
+            "name": "procnto-smp-instr",
+            "priority": "1f",
+            "priority_num": 1,
+            "policy": "FIFO",
+            "state": "NANOSLEEP",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 9,
+            "name": "procnto-smp-instr",
+            "priority": "11r",
+            "priority_num": 11,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 10,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 11,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 12,
+            "name": "procnto-smp-instr",
+            "priority": "11r",
+            "priority_num": 11,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 13,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 14,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RUNNING",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 15,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 16,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_inspect_pidin",
+      "arguments": {},
+      "is_error": false,
+      "response": {
+        "ok": true,
+        "count": 114,
+        "summary": {
+          "thread_count": 114,
+          "process_count": 21,
+          "states": {
+            "RECEIVE": 59,
+            "SEM": 17,
+            "SIGWAITINFO": 12,
+            "INTR": 11,
+            "CONDVAR": 6,
+            "RUNNING": 3,
+            "NANOSLEEP": 2,
+            "REPLY": 2,
+            "READY": 1,
+            "SIGSUSPEND": 1
+          }
+        },
+        "threads": [
+          {
+            "pid": 1,
+            "tid": 1,
+            "name": "procnto-smp-instr",
+            "priority": "0f",
+            "priority_num": 0,
+            "policy": "FIFO",
+            "state": "RUNNING",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 2,
+            "name": "procnto-smp-instr",
+            "priority": "0f",
+            "priority_num": 0,
+            "policy": "FIFO",
+            "state": "READY",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 3,
+            "name": "procnto-smp-instr",
+            "priority": "255i",
+            "priority_num": 255,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 4,
+            "name": "procnto-smp-instr",
+            "priority": "255i",
+            "priority_num": 255,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 5,
+            "name": "procnto-smp-instr",
+            "priority": "254i",
+            "priority_num": 254,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 6,
+            "name": "procnto-smp-instr",
+            "priority": "254i",
+            "priority_num": 254,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 7,
+            "name": "procnto-smp-instr",
+            "priority": "1f",
+            "priority_num": 1,
+            "policy": "FIFO",
+            "state": "NANOSLEEP",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 9,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RUNNING",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1,
+            "tid": 10,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 11,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 12,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 13,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 14,
+            "name": "procnto-smp-instr",
+            "priority": "11r",
+            "priority_num": 11,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 15,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1,
+            "tid": 16,
+            "name": "procnto-smp-instr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 16387,
+            "tid": 1,
+            "name": "slogger2",
+            "priority": "20r",
+            "priority_num": 20,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 28676,
+            "tid": 1,
+            "name": "pci-server",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 28676,
+            "tid": 2,
+            "name": "pci-server",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 28676,
+            "tid": 3,
+            "name": "pci-server",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 49157,
+            "tid": 1,
+            "name": "devc-ser8250",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 49157,
+            "tid": 2,
+            "name": "devc-ser8250",
+            "priority": "254i",
+            "priority_num": 254,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 49157,
+            "tid": 3,
+            "name": "devc-ser8250",
+            "priority": "254i",
+            "priority_num": 254,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 57351,
+            "tid": 1,
+            "name": "ksh",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "REPLY",
+            "blocked_on": "49157"
+          },
+          {
+            "pid": 61446,
+            "tid": 1,
+            "name": "fsevmgr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 61446,
+            "tid": 2,
+            "name": "fsevmgr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 61446,
+            "tid": 3,
+            "name": "fsevmgr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 61446,
+            "tid": 4,
+            "name": "fsevmgr",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 65544,
+            "tid": 1,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 65544,
+            "tid": 2,
+            "name": "devb-eide",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 65544,
+            "tid": 3,
+            "name": "devb-eide",
+            "priority": "254i",
+            "priority_num": 254,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 65544,
+            "tid": 4,
+            "name": "devb-eide",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 65544,
+            "tid": 5,
+            "name": "devb-eide",
+            "priority": "254i",
+            "priority_num": 254,
+            "policy": "i",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 65544,
+            "tid": 6,
+            "name": "devb-eide",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "4"
+          },
+          {
+            "pid": 65544,
+            "tid": 7,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "5"
+          },
+          {
+            "pid": 65544,
+            "tid": 8,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "6"
+          },
+          {
+            "pid": 65544,
+            "tid": 9,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 65544,
+            "tid": 10,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 65544,
+            "tid": 11,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 65544,
+            "tid": 12,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 65544,
+            "tid": 13,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 65544,
+            "tid": 14,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 65544,
+            "tid": 15,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 65544,
+            "tid": 16,
+            "name": "devb-eide",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 131081,
+            "tid": 1,
+            "name": "random",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 131081,
+            "tid": 2,
+            "name": "random",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "NANOSLEEP",
+            "blocked_on": ""
+          },
+          {
+            "pid": 131081,
+            "tid": 3,
+            "name": "random",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 131081,
+            "tid": 4,
+            "name": "random",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 143370,
+            "tid": 1,
+            "name": "pipe",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 143370,
+            "tid": 2,
+            "name": "pipe",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 143370,
+            "tid": 4,
+            "name": "pipe",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 143370,
+            "tid": 5,
+            "name": "pipe",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RUNNING",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 143370,
+            "tid": 6,
+            "name": "pipe",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 155659,
+            "tid": 1,
+            "name": "devc-pty",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 159756,
+            "tid": 1,
+            "name": "dumper",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 159756,
+            "tid": 2,
+            "name": "dumper",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 163853,
+            "tid": 1,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 163853,
+            "tid": 2,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 163853,
+            "tid": 3,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e390521d8"
+          },
+          {
+            "pid": 163853,
+            "tid": 4,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e390520d8"
+          },
+          {
+            "pid": 163853,
+            "tid": 5,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e39051ed8"
+          },
+          {
+            "pid": 163853,
+            "tid": 6,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e39051dd8"
+          },
+          {
+            "pid": 163853,
+            "tid": 7,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e39051cd8"
+          },
+          {
+            "pid": 163853,
+            "tid": 8,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e39051bd8"
+          },
+          {
+            "pid": 163853,
+            "tid": 9,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e39051ad8"
+          },
+          {
+            "pid": 163853,
+            "tid": 10,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e390519d8"
+          },
+          {
+            "pid": 163853,
+            "tid": 11,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e390518d8"
+          },
+          {
+            "pid": 163853,
+            "tid": 12,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "3"
+          },
+          {
+            "pid": 163853,
+            "tid": 13,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "4"
+          },
+          {
+            "pid": 163853,
+            "tid": 14,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "5"
+          },
+          {
+            "pid": 163853,
+            "tid": 15,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "7"
+          },
+          {
+            "pid": 163853,
+            "tid": 16,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "6"
+          },
+          {
+            "pid": 163853,
+            "tid": 17,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e3907fad8"
+          },
+          {
+            "pid": 163853,
+            "tid": 18,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e3907ecd8"
+          },
+          {
+            "pid": 163853,
+            "tid": 19,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "CONDVAR",
+            "blocked_on": "(0x5e390b2d4c)"
+          },
+          {
+            "pid": 163853,
+            "tid": 20,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "CONDVAR",
+            "blocked_on": "(0x5e390b2dcc)"
+          },
+          {
+            "pid": 163853,
+            "tid": 21,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "8"
+          },
+          {
+            "pid": 163853,
+            "tid": 22,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "9"
+          },
+          {
+            "pid": 163853,
+            "tid": 23,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "CONDVAR",
+            "blocked_on": "(0x5e390b274c)"
+          },
+          {
+            "pid": 163853,
+            "tid": 24,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "10"
+          },
+          {
+            "pid": 163853,
+            "tid": 25,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 163853,
+            "tid": 26,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 163853,
+            "tid": 27,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 163853,
+            "tid": 28,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 163853,
+            "tid": 29,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 163853,
+            "tid": 30,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e390511d8"
+          },
+          {
+            "pid": 163853,
+            "tid": 31,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e390510d8"
+          },
+          {
+            "pid": 163853,
+            "tid": 32,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e39050ed8"
+          },
+          {
+            "pid": 163853,
+            "tid": 33,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e39050ad8"
+          },
+          {
+            "pid": 163853,
+            "tid": 34,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 163853,
+            "tid": 35,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 163853,
+            "tid": 36,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 163853,
+            "tid": 37,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "INTR",
+            "blocked_on": ""
+          },
+          {
+            "pid": 163853,
+            "tid": 38,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e390504d8"
+          },
+          {
+            "pid": 163853,
+            "tid": 39,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "SEM",
+            "blocked_on": "5e390503d8"
+          },
+          {
+            "pid": 163853,
+            "tid": 40,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 163853,
+            "tid": 41,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 163853,
+            "tid": 42,
+            "name": "io-sock",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 225297,
+            "tid": 1,
+            "name": "dhcpcd",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 253966,
+            "tid": 1,
+            "name": "qconn",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 253966,
+            "tid": 2,
+            "name": "qconn",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 258063,
+            "tid": 1,
+            "name": "mqueue",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 282642,
+            "tid": 1,
+            "name": "sshd",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 282643,
+            "tid": 1,
+            "name": "io-usb-otg",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 282643,
+            "tid": 2,
+            "name": "io-usb-otg",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "CONDVAR",
+            "blocked_on": "(0x5bfa2348e0)"
+          },
+          {
+            "pid": 282643,
+            "tid": 3,
+            "name": "io-usb-otg",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "CONDVAR",
+            "blocked_on": "(0x5bfa235400)"
+          },
+          {
+            "pid": 282643,
+            "tid": 4,
+            "name": "io-usb-otg",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "CONDVAR",
+            "blocked_on": "(0x5bfa235f20)"
+          },
+          {
+            "pid": 282643,
+            "tid": 5,
+            "name": "io-usb-otg",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 282643,
+            "tid": 6,
+            "name": "io-usb-otg",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "2"
+          },
+          {
+            "pid": 282643,
+            "tid": 7,
+            "name": "io-usb-otg",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 282643,
+            "tid": 8,
+            "name": "io-usb-otg",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "blocked_on": "1"
+          },
+          {
+            "pid": 1011714,
+            "tid": 1,
+            "name": "sshd-session",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1028112,
+            "tid": 1,
+            "name": "sshd-session",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGWAITINFO",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1028116,
+            "tid": 1,
+            "name": "sh",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "SIGSUSPEND",
+            "blocked_on": ""
+          },
+          {
+            "pid": 1032213,
+            "tid": 1,
+            "name": "pidin",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "REPLY",
+            "blocked_on": "1"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_read_slog2",
+      "arguments": {
+        "contains": "hello_rt pulse verified",
+        "tail": 5
+      },
+      "is_error": false,
+      "response": {
+        "ok": true,
+        "count": 1,
+        "parsed_count": 1,
+        "entries": [
+          {
+            "timestamp": "Nov 29 19:03:03.988",
+            "buffer_set": "qnx_mcp_hello",
+            "pid": 958485,
+            "buffer": "smoke",
+            "severity": null,
+            "severity_level": null,
+            "code": 1,
+            "message": "hello_rt pulse verified: code=7 value=0x2026",
+            "parsed": true
+          }
+        ]
+      }
+    },
+    {
+      "tool": "qnx_capture_trace",
+      "arguments": {
+        "command": "/data/qnx-mcp/hello_rt",
+        "duration_s": 2
+      },
+      "is_error": false,
+      "response": {
+        "command": "/data/qnx-mcp/hello_rt",
+        "duration_s": 2,
+        "command_exit_code": 0,
+        "command_output": "QNX 8.0 smoke OK: pid=1146903 pulse_code=7 pulse_val=0x2026",
+        "tracelogger_log": "",
+        "remote_kev": "/data/qnx-mcp/qnxmcp_trace.kev",
+        "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported (QNX non-commercial license: no comparative performance benchmarks).",
+        "local_kev": "/root/.cache/qnx-mcp/traces/trace-20261129-190313.kev",
+        "kev_bytes": 954618,
+        "decoder": "host traceprinter (QNX SDP 8.0)",
+        "local_traceprinter_output": "/root/.cache/qnx-mcp/traces/trace-20261129-190313.txt",
+        "summary": {
+          "header": {
+            "ver_major": "2",
+            "ver_minor": "01",
+            "cpu_num": "2",
+            "sysname": "QNX",
+            "nodename": "qnxmcp",
+            "sys_release": "8.0.0",
+            "machine": "x86pc",
+            "tracelogger_args": "tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev"
+          },
+          "event_count": 24952,
+          "event_classes": {
+            "THREAD": 11279,
+            "KER_CALL": 4216,
+            "KER_EXIT": 4194,
+            "COMM": 2628,
+            "SYSTEM": 1850,
+            "INTERRUPT": 461,
+            "CONTROL": 184,
+            "PROCESS": 140
+          },
+          "cpus_seen": [
+            0,
+            1
+          ],
+          "process_count": 26,
+          "thread_count": 128,
+          "focus_pids": [
+            1146903
+          ],
+          "thread_state_transitions": {
+            "RUNNING": 4384,
+            "READY": 3572,
+            "INTR": 1187,
+            "RECEIVE": 1000,
+            "REPLY": 749,
+            "TRACEBUFFER": 59,
+            "CONDVAR": 50,
+            "MUTEX": 48,
+            "SEM": 22,
+            "SIGWAITINFO": 14,
+            "NANOSLEEP": 6,
+            "JOIN": 6,
+            "SIGSUSPEND": 5,
+            "SEND_NOTIFY": 1,
+            "MUON_MUTEX": 1
+          },
+          "threads": [
+            {
+              "pid": 1146903,
+              "tid": 1,
+              "process": "data/qnx-mcp/hello_rt",
+              "thread_name": "mcp_smoke_rt",
+              "states": {
+                "RUNNING": 104,
+                "READY": 103,
+                "REPLY": 70
+              },
+              "priorities_seen": [
+                10,
+                20
+              ],
+              "focus": true
+            },
+            {
+              "pid": 1,
+              "tid": 3,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "ipi_cpu_0",
+              "states": {
+                "RUNNING": 421,
+                "INTR": 421,
+                "READY": 420
+              },
+              "priorities_seen": [
+                255
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 1,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "idle_cpu_0",
+              "states": {
+                "RUNNING": 583,
+                "READY": 583
+              },
+              "priorities_seen": [
+                0
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 4,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "ipi_cpu_1",
+              "states": {
+                "INTR": 296,
+                "READY": 295,
+                "RUNNING": 295
+              },
+              "priorities_seen": [
+                255
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 5,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "clock_cpu_0",
+              "states": {
+                "READY": 267,
+                "RUNNING": 267,
+                "INTR": 266
+              },
+              "priorities_seen": [
+                254
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 12,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "proc_pool_thread",
+              "states": {
+                "RUNNING": 388,
+                "RECEIVE": 321,
+                "READY": 75,
+                "REPLY": 5
+              },
+              "priorities_seen": [
+                10,
+                11,
+                20
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 2,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "idle_cpu_1",
+              "states": {
+                "READY": 347,
+                "RUNNING": 346
+              },
+              "priorities_seen": [
+                0
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 6,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "clock_cpu_1",
+              "states": {
+                "READY": 197,
+                "RUNNING": 197,
+                "INTR": 196
+              },
+              "priorities_seen": [
+                254
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 14,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "proc_pool_thread",
+              "states": {
+                "RUNNING": 267,
+                "RECEIVE": 224,
+                "READY": 52,
+                "REPLY": 3,
+                "MUTEX": 1
+              },
+              "priorities_seen": [
+                10,
+                11,
+                20,
+                21
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1159190,
+              "tid": 1,
+              "process": "proc/boot/sleep",
+              "thread_name": null,
+              "states": {
+                "READY": 130,
+                "RUNNING": 130,
+                "REPLY": 103,
+                "NANOSLEEP": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 163853,
+              "tid": 33,
+              "process": "system/bin/io-sock",
+              "thread_name": "iousb_poll_tq",
+              "states": {
+                "READY": 121,
+                "RUNNING": 121,
+                "REPLY": 108,
+                "SEM": 4,
+                "MUON_MUTEX": 1
+              },
+              "priorities_seen": [
+                21
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1167382,
+              "tid": 1,
+              "process": "proc/boot/sleep",
+              "thread_name": null,
+              "states": {
+                "READY": 124,
+                "RUNNING": 124,
+                "REPLY": 99,
+                "NANOSLEEP": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1110036,
+              "tid": 1,
+              "process": "bin/sh",
+              "thread_name": null,
+              "states": {
+                "READY": 120,
+                "RUNNING": 120,
+                "REPLY": 101,
+                "SIGSUSPEND": 4
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 282643,
+              "tid": 8,
+              "process": "system/bin/io-usb-otg",
+              "thread_name": "usbdi_resmgr",
+              "states": {
+                "RUNNING": 129,
+                "READY": 72,
+                "RECEIVE": 64,
+                "REPLY": 30,
+                "CONDVAR": 6,
+                "MUTEX": 6,
+                "JOIN": 6
+              },
+              "priorities_seen": [
+                21
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1142806,
+              "tid": 1,
+              "process": "proc/boot/sh",
+              "thread_name": null,
+              "states": {
+                "READY": 117,
+                "RUNNING": 117,
+                "REPLY": 72,
+                "SIGSUSPEND": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1130517,
+              "tid": 1,
+              "process": "system/bin/tracelogger",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 96,
+                "READY": 95,
+                "RECEIVE": 57,
+                "REPLY": 28
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 163853,
+              "tid": 15,
+              "process": "system/bin/io-sock",
+              "thread_name": "clock (0)",
+              "states": {
+                "READY": 73,
+                "RUNNING": 73,
+                "RECEIVE": 68
+              },
+              "priorities_seen": [
+                21
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1130517,
+              "tid": 4,
+              "process": "system/bin/tracelogger",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 74,
+                "READY": 44,
+                "TRACEBUFFER": 30,
+                "SEM": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 163853,
+              "tid": 20,
+              "process": "system/bin/io-sock",
+              "thread_name": "pf purge",
+              "states": {
+                "READY": 38,
+                "RUNNING": 38,
+                "CONDVAR": 30,
+                "MUTEX": 29
+              },
+              "priorities_seen": [
+                21
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1130517,
+              "tid": 3,
+              "process": "system/bin/tracelogger",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 65,
+                "READY": 37,
+                "TRACEBUFFER": 29,
+                "SEM": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 9,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "proc_pool_thread",
+              "states": {
+                "RUNNING": 63,
+                "RECEIVE": 55,
+                "READY": 9
+              },
+              "priorities_seen": [
+                10,
+                11,
+                21
+              ],
+              "focus": false
+            },
+            {
+              "pid": 65544,
+              "tid": 14,
+              "process": "proc/boot/devb-eide",
+              "thread_name": "fsys_resmgr",
+              "states": {
+                "RUNNING": 58,
+                "RECEIVE": 36,
+                "READY": 23,
+                "REPLY": 3,
+                "MUTEX": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 143370,
+              "tid": 6,
+              "process": "system/bin/pipe",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 46,
+                "RECEIVE": 41,
+                "READY": 16
+              },
+              "priorities_seen": [
+                10
+              ],
+              "focus": false
+            },
+            {
+              "pid": 65544,
+              "tid": 16,
+              "process": "proc/boot/devb-eide",
+              "thread_name": "fsys_resmgr",
+              "states": {
+                "RUNNING": 47,
+                "RECEIVE": 32,
+                "READY": 20,
+                "MUTEX": 1
+              },
+              "priorities_seen": [
+                10,
+                20
+              ],
+              "focus": false
+            },
+            {
+              "pid": 282643,
+              "tid": 9,
+              "process": "system/bin/io-usb-otg",
+              "thread_name": "io-sock 163853 4",
+              "states": {
+                "READY": 24,
+                "RUNNING": 24,
+                "CONDVAR": 6,
+                "MUTEX": 6,
+                "REPLY": 6
+              },
+              "priorities_seen": [
+                21
+              ],
+              "focus": false
+            }
+          ],
+          "ipc": {
+            "message_kernel_calls": {
+              "MSG_DELIVER_EVENT": 1,
+              "MSG_ERROR": 85,
+              "MSG_INFO": 6,
+              "MSG_READV": 30,
+              "MSG_RECEIVEPULSEV": 146,
+              "MSG_RECEIVEV": 796,
+              "MSG_REPLYV": 663,
+              "MSG_SENDV": 430,
+              "MSG_SENDVNC": 318,
+              "MSG_SEND_PULSE": 60,
+              "MSG_WRITEV": 1
+            },
+            "comm_events": {
+              "MSG_ERROR": 85,
+              "REC_MESSAGE": 748,
+              "REC_PULSE": 194,
+              "REPLY_MESSAGE": 663,
+              "SIGNAL": 4,
+              "SND_MESSAGE": 748,
+              "SND_PULSE": 60,
+              "SND_PULSE_DIS": 37,
+              "SND_PULSE_EXE": 89
+            },
+            "sends": 748,
+            "receives": 942,
+            "replies": 663,
+            "pulses": 586
+          },
+          "synchronization": {
+            "sync_kernel_calls": {
+              "SYNC_CONDVAR_SIGNAL": 44,
+              "SYNC_CONDVAR_WAIT": 44,
+              "SYNC_CREATE": 39,
+              "SYNC_MUTEX_LOCK": 6,
+              "SYNC_MUTEX_UNLOCK": 42,
+              "SYNC_RWLOCK": 132,
+              "SYNC_SEM_POST": 5,
+              "SYNC_SEM_WAIT": 3,
+              "SYNC_TYPE_DESTROY": 504
+            },
+            "mutex_block_transitions": 48,
+            "condvar_wait_transitions": 50,
+            "semaphore_wait_transitions": 22,
+            "threads_blocked_on_mutex": [
+              {
+                "thread": "system/bin/io-sock tid 20 (pf purge)",
+                "count": 29
+              },
+              {
+                "thread": "system/bin/io-usb-otg tid 8 (usbdi_resmgr)",
+                "count": 6
+              },
+              {
+                "thread": "system/bin/io-usb-otg tid 9 (io-sock 163853 4)",
+                "count": 6
+              },
+              {
+                "thread": "system/bin/io-sock tid 23 (uma)",
+                "count": 3
+              },
+              {
+                "thread": "/proc/boot/procnto-smp-instr tid 14 (proc_pool_thread)",
+                "count": 1
+              },
+              {
+                "thread": "proc/boot/devb-eide tid 14 (fsys_resmgr)",
+                "count": 1
+              },
+              {
+                "thread": "proc/boot/devb-eide tid 16 (fsys_resmgr)",
+                "count": 1
+              },
+              {
+                "thread": "system/bin/pipe tid 5",
+                "count": 1
+              }
+            ]
+          },
+          "advisories": [
+            {
+              "level": "warning",
+              "code": "MUTEX_CONTENTION",
+              "message": "48 transitions into the MUTEX-blocked state across 8 thread(s): system/bin/io-sock tid 20 (pf purge), system/bin/io-usb-otg tid 8 (usbdi_resmgr), system/bin/io-usb-otg tid 9 (io-sock 163853 4), system/bin/io-sock tid 23 (uma), /proc/boot/procnto-smp-instr tid 14 (proc_pool_thread). QNX mutexes are priority-inheriting by default; keep critical sections short and do not set PTHREAD_PRIO_NONE on mutexes shared between priority levels (rule QNX8-PIMUTEX-030).",
+              "rule_id": "QNX8-PIMUTEX-030"
+            },
+            {
+              "level": "info",
+              "code": "PRIORITY_INHERITANCE_BOOST",
+              "message": "Threads changed priority while other threads were mutex-blocked, which is consistent with priority-inheritance boosts of a mutex owner: /proc/boot/procnto-smp-instr tid 9 (proc_pool_thread) ran at priorities [10, 11, 21]; /proc/boot/procnto-smp-instr tid 12 (proc_pool_thread) ran at priorities [10, 11, 20]; proc/boot/slogger2 tid 1 ran at priorities [10, 20]; proc/boot/devb-eide tid 6 (async_io) ran at priorities [10, 21]; data/qnx-mcp/hello_rt tid 1 (mcp_smoke_rt) ran at priorities [10, 20]."
+            },
+            {
+              "level": "info",
+              "code": "SCHEDULING_CHANGES",
+              "message": "The workload changed scheduling parameters or thread control settings during the trace (SchedSet/ThreadCtl kernel calls); verify runmasks and priorities with qnx_inspect_pidin."
+            }
+          ],
+          "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported (QNX non-commercial license: no comparative performance benchmarks).",
+          "unparsed_lines": 19234
+        },
+        "ok": true
+      }
+    }
+  ]
+}
