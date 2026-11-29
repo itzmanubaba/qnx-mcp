@@ -1,3 +1,4 @@
+import os
 import struct
 from pathlib import Path
 
@@ -7,8 +8,13 @@ FIXTURES = Path(__file__).parent / "fixtures"
 REPO = Path(__file__).resolve().parents[1]
 
 
-def make_elf(path: Path, machine: int = 62, interp: str | None = "/usr/lib/ldqnx-64.so.2",
-             note_owner: str | None = None, e_type: int = 3) -> Path:
+def make_elf(
+    path: Path,
+    machine: int = 62,
+    interp: str | None = "/usr/lib/ldqnx-64.so.2",
+    note_owner: str | None = None,
+    e_type: int = 3,
+) -> Path:
     """Write a minimal little-endian ELF64 with optional PT_INTERP and PT_NOTE segments."""
     phdrs, blobs = [], []
     data_off = 64 + 56 * 2
@@ -30,18 +36,25 @@ def make_elf(path: Path, machine: int = 62, interp: str | None = "/usr/lib/ldqnx
     return path
 
 
+@pytest.fixture(autouse=True)
+def hermetic_env(monkeypatch, tmp_path):
+    """No test may see the host's real SDP, VM or SSH key through QNX_* variables or ~/qnx800."""
+    for key in [k for k in os.environ if k.startswith("QNX_")]:
+        monkeypatch.delenv(key)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+
 @pytest.fixture
 def elf_factory(tmp_path):
     def _f(name="prog", **kw):
         return make_elf(tmp_path / name, **kw)
+
     return _f
 
 
 @pytest.fixture
 def cfg(monkeypatch, tmp_path):
     from qnx_mcp.config import QnxMcpConfig
+
     monkeypatch.setenv("QNX_SDP_DIR", str(tmp_path / "no-sdp"))
-    # Hermetic: discovery also probes $QNX_HOST and ~/qnx800, which exist on a host with a real SDP.
-    monkeypatch.delenv("QNX_HOST", raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     return QnxMcpConfig(ssh_key=tmp_path / "nokey", remote_workdir="/data/qnx-mcp")

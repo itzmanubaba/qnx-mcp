@@ -58,7 +58,7 @@ AI coding agents (Claude Code, Cursor, VS Code Copilot, JetBrains Junie, Windsur
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"    # or: uv venv --seed .venv
-.venv/bin/pytest -q                                            # 105 passed
+.venv/bin/pytest -q                                            # or: make check
 .venv/bin/python scripts/demo_port_loop.py --offline           # audit + lookup via real MCP calls, no QNX needed
 # with QNX SDP 8.0 installed:
 QNX_VM_DIR=~/qnxvm-mcp QNX_SSH_PORT=2223 ./scripts/bootstrap_qnx_qemu.sh && ~/qnxvm-mcp/run_headless.sh
@@ -111,7 +111,7 @@ Every rule includes a triggering example. The test suite proves each rule fires 
 
 | Gate | Status |
 |---|---|
-| Unit suite (SSH and SDP mocked) | ✅ 105 passed, including the 5 live-fixture tests, which run the parsers against real QNX 8.0 output in `tests/fixtures/live/` (one parametrized check per KB rule) |
+| `make check` (ruff lint + format, shellcheck, pytest), enforced in CI on every push | ✅ 118 passed. Includes the live-fixture tests (parsers vs. real QNX 8.0 output in `tests/fixtures/live/`), repo invariants (`tests/test_repo_invariants.py`: script exec bits, `CC :=` in Makefiles, valid JSON in docs, no secrets) and, on a host with the SDP, `qcc -Werror` builds of the C samples |
 | Real MCP stdio round trip (official client SDK) | ✅ in the unit suite and in `demo_port_loop.py --offline` (`docs/captures/demo_port_loop_offline.json`) |
 | Live run on QNX 8.0 QEMU (`verify_live_mcp.py`, full `demo_port_loop.py`) | ✅ 2026-11-29, QNX SDP 8.0 + patch set 8.0.6, x86_64 QEMU (TCG): `verify_live_mcp.py` 23/23, `demo_port_loop.py` 21/21. Transcripts: `docs/captures/verify_live_mcp.json`, `docs/captures/demo_port_loop.json` |
 

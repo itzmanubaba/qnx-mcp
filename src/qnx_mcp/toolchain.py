@@ -1,4 +1,5 @@
 """QNX SDP 8.0 CMake toolchain file generator (x86_64 and aarch64le)."""
+
 from __future__ import annotations
 
 from pathlib import Path

@@ -9,8 +9,16 @@ from qnx_mcp import server
 
 REPO = Path(__file__).resolve().parents[1]
 EXPECTED_TOOLS = {
-    "qnx_env_check", "qnx_compile", "qnx_generate_cmake_toolchain", "qnx_port_audit", "qnx_lookup_porting_rule",
-    "qnx_deploy_and_run", "qnx_inspect_pidin", "qnx_read_slog2", "qnx_capture_trace", "qnx_qemu_status",
+    "qnx_env_check",
+    "qnx_compile",
+    "qnx_generate_cmake_toolchain",
+    "qnx_port_audit",
+    "qnx_lookup_porting_rule",
+    "qnx_deploy_and_run",
+    "qnx_inspect_pidin",
+    "qnx_read_slog2",
+    "qnx_capture_trace",
+    "qnx_qemu_status",
 }
 
 
@@ -65,8 +73,9 @@ def test_qemu_status_tool_parses_probe(monkeypatch):
     probe = (
         "__QNXMCP_UNAME__\nQNX localhost 8.0.0 2024/09/24-16:20:45EDT x86pc x86_64\n"
         "__QNXMCP_DF__\n/dev/hd0t178   1.0G  120M  904M  12%  /data/\n"
-        "__QNXMCP_IFCONFIG__\n" + (fx / "ifconfig_sample.txt").read_text() +
-        "__QNXMCP_IOSOCK__\n8199 proc/boot/io-sock\n"
+        "__QNXMCP_IFCONFIG__\n"
+        + (fx / "ifconfig_sample.txt").read_text()
+        + "__QNXMCP_IOSOCK__\n8199 proc/boot/io-sock\n"
     )
     monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, timeout_s=15: {"ok": True, "stdout": probe, "stderr": ""})
     res = server.qnx_qemu_status()
@@ -77,10 +86,16 @@ def test_qemu_status_tool_parses_probe(monkeypatch):
 def test_capture_trace_tool_end_to_end_with_mocks(monkeypatch, tmp_path):
     trace_txt = (REPO / "tests" / "fixtures" / "traceprinter_sample.txt").read_text()
     monkeypatch.setenv("QNX_MCP_CACHE", str(tmp_path))
-    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, timeout_s=15: {
-        "ok": True, "stderr": "",
-        "stdout": "__QNXMCP_CMDRC__=0\n__QNXMCP_CMDOUT__\nring_server on QNX: OK\n__QNXMCP_TLLOG__\n"
-                  "__QNXMCP_KEV__\n-rw-r--r-- 1 root root 81920 qnxmcp_trace.kev\n"})
+    monkeypatch.setattr(
+        server,
+        "ssh_exec",
+        lambda cfg, cmd, timeout_s=15: {
+            "ok": True,
+            "stderr": "",
+            "stdout": "__QNXMCP_CMDRC__=0\n__QNXMCP_CMDOUT__\nring_server on QNX: OK\n__QNXMCP_TLLOG__\n"
+            "__QNXMCP_KEV__\n-rw-r--r-- 1 root root 81920 qnxmcp_trace.kev\n",
+        },
+    )
 
     def fake_download(cfg, remote, local, timeout_s=60):
         local.write_bytes(b"KEV")
@@ -109,22 +124,39 @@ def test_stdio_transport_keeps_stdout_clean_and_serves_tools(tmp_path):
     from mcp import ClientSession
     from mcp.client.stdio import StdioServerParameters, stdio_client
 
-    errlog = open(tmp_path / "stderr.log", "w")
+    async def go(errlog):
+        params = StdioServerParameters(
+            command=sys.executable, args=["-m", "qnx_mcp.server"], env={"QNX_MCP_LOG_LEVEL": "DEBUG"}
+        )
+        async with stdio_client(params, errlog=errlog) as (r, w), ClientSession(r, w) as s:
+            await s.initialize()
+            names = {t.name for t in (await s.list_tools()).tools}
+            res = await s.call_tool("qnx_lookup_porting_rule", {"query": "timerfd_create"})
+            guide = await s.read_resource("qnx://toolchain/x86_64")
+            return names, json.loads(res.content[0].text), guide
 
-    async def go():
-        params = StdioServerParameters(command=sys.executable, args=["-m", "qnx_mcp.server"],
-                                       env={"QNX_MCP_LOG_LEVEL": "DEBUG"})
-        async with stdio_client(params, errlog=errlog) as (r, w):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                names = {t.name for t in (await s.list_tools()).tools}
-                res = await s.call_tool("qnx_lookup_porting_rule", {"query": "timerfd_create"})
-                guide = await s.read_resource("qnx://toolchain/x86_64")
-                return names, json.loads(res.content[0].text), guide
-
-    names, payload, guide = asyncio.run(go())
-    errlog.close()
+    with (tmp_path / "stderr.log").open("w") as errlog:
+        names, payload, guide = asyncio.run(go(errlog))
     assert names == EXPECTED_TOOLS
     assert payload["matches"][0]["id"] == "QNX8-TIMERFD-014"
     assert "gcc_ntox86_64" in guide.contents[0].text
     assert "qnx-mcp" in (tmp_path / "stderr.log").read_text()  # debug logs went to stderr, not the JSON-RPC pipe
+
+
+def test_env_check_reachable_when_remote_workdir_does_not_exist_yet(monkeypatch):
+    monkeypatch.setattr(server, "host_tool_check", lambda cfg: {"ok": True})
+    uname = "QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+    missing = "ls: /data/qnx-mcp: No such file or directory\n"
+    reply = {"ok": False, "returncode": 1, "stdout": f"{uname}\n__QNXMCP_WORKDIR__\n{missing}", "stderr": ""}
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, **kw: reply)
+    res = server.qnx_env_check()
+    assert res["target"]["reachable"] and not res["target"]["remote_workdir_exists"]
+    assert res["summary"]["ready"]
+
+
+def test_env_check_unreachable_on_ssh_transport_failure(monkeypatch):
+    monkeypatch.setattr(server, "host_tool_check", lambda cfg: {"ok": True})
+    reply = {"ok": False, "returncode": 255, "stdout": "", "stderr": "Connection refused"}
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, **kw: reply)
+    res = server.qnx_env_check()
+    assert not res["target"]["reachable"] and not res["summary"]["ready"]

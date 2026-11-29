@@ -4,6 +4,7 @@ It spawns ``python -m qnx_mcp.server`` exactly as Claude Code / Cursor / VS Code
 would, calls tools, records every request/response pair, and writes the
 transcript to ``docs/captures/`` so the codelab can quote *real* tool output.
 """
+
 from __future__ import annotations
 
 import json
@@ -12,7 +13,7 @@ import sys
 import time
 from contextlib import AsyncExitStack
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
@@ -30,18 +31,18 @@ class StepFailed(AssertionError):
 
 
 class McpHarness:
-    def __init__(self, name: str, env: Optional[Dict[str, str]] = None):
+    def __init__(self, name: str, env: dict[str, str] | None = None):
         self.name = name
         self.env = env or {}
-        self.transcript: List[Dict[str, Any]] = []
-        self.results: List[Dict[str, Any]] = []
+        self.transcript: list[dict[str, Any]] = []
+        self.results: list[dict[str, Any]] = []
         self._stack = AsyncExitStack()
         self.session: ClientSession | None = None
         self.stderr_path = CAPTURES / f"{name}.server-stderr.log"
 
-    async def __aenter__(self) -> "McpHarness":
+    async def __aenter__(self) -> McpHarness:
         CAPTURES.mkdir(parents=True, exist_ok=True)
-        errlog = self._stack.enter_context(open(self.stderr_path, "w"))
+        errlog = self._stack.enter_context(self.stderr_path.open("w"))
         passthrough = {k: v for k, v in os.environ.items() if k.startswith("QNX_")}
         params = StdioServerParameters(
             command=sys.executable, args=["-m", "qnx_mcp.server"], env={**passthrough, **self.env}, cwd=str(REPO)
@@ -50,13 +51,16 @@ class McpHarness:
         self.session = await self._stack.enter_async_context(ClientSession(read, write))
         init = await self.session.initialize()
         info = getattr(init, "server_info", None) or getattr(init, "serverInfo", None)
-        print(f"{DIM}connected to MCP server {getattr(info, 'name', '?')} {getattr(info, 'version', '')} over stdio{RESET}")
+        print(
+            f"{DIM}connected to MCP server {getattr(info, 'name', '?')} "
+            f"{getattr(info, 'version', '')} over stdio{RESET}"
+        )
         return self
 
     async def __aexit__(self, *exc) -> None:
         await self._stack.aclose()
 
-    async def call(self, tool: str, args: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    async def call(self, tool: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
         assert self.session is not None
         res = await self.session.call_tool(tool, args or {})
         text = "".join(getattr(c, "text", "") for c in res.content)
@@ -70,7 +74,7 @@ class McpHarness:
             raise StepFailed(f"{tool} returned an MCP error: {text[:500]}")
         return payload
 
-    async def list_surface(self) -> Dict[str, List[str]]:
+    async def list_surface(self) -> dict[str, list[str]]:
         assert self.session is not None
         tools = [t.name for t in (await self.session.list_tools()).tools]
         resources = [str(r.uri) for r in (await self.session.list_resources()).resources]
@@ -88,8 +92,17 @@ class McpHarness:
 
     def save(self, suffix: str = "") -> Path:
         out = CAPTURES / f"{self.name}{suffix}.json"
-        out.write_text(json.dumps({"script": self.name, "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-                                   "results": self.results, "transcript": self.transcript}, indent=2))
+        out.write_text(
+            json.dumps(
+                {
+                    "script": self.name,
+                    "captured_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                    "results": self.results,
+                    "transcript": self.transcript,
+                },
+                indent=2,
+            )
+        )
         print(f"{DIM}transcript written to {out.relative_to(REPO)}{RESET}")
         return out
 

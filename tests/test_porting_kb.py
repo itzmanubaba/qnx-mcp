@@ -60,10 +60,32 @@ def test_knowledge_base_size_and_unique_ids():
 
 def test_knowledge_base_covers_required_topics():
     text = " ".join(f"{r.title} {r.explanation} {r.qnx8_fix} {r.source_pattern} {r.keywords}" for r in PORTING_RULES)
-    for needle in ["-lsocket", "TCP_NOPUSH", "SO_REUSEPORT", "AF_UNIX", "epoll", "eventfd", "signalfd", "timerfd",
-                   "inotify", "APS", "pthread_setaffinity_np", "SCHED_BATCH", "SCHED_IDLE", "prctl", "execinfo",
-                   "malloc_trim", "mallinfo", "endian.h", "memfd_create", "gettid", "_QNX_SOURCE",
-                   "SCHED_SPORADIC", "SIGEV_PULSE", "ThreadCtl(_NTO_TCTL_RUNMASK"]:
+    for needle in [
+        "-lsocket",
+        "TCP_NOPUSH",
+        "SO_REUSEPORT",
+        "AF_UNIX",
+        "epoll",
+        "eventfd",
+        "signalfd",
+        "timerfd",
+        "inotify",
+        "APS",
+        "pthread_setaffinity_np",
+        "SCHED_BATCH",
+        "SCHED_IDLE",
+        "prctl",
+        "execinfo",
+        "malloc_trim",
+        "mallinfo",
+        "endian.h",
+        "memfd_create",
+        "gettid",
+        "_QNX_SOURCE",
+        "SCHED_SPORADIC",
+        "SIGEV_PULSE",
+        "ThreadCtl(_NTO_TCTL_RUNMASK",
+    ]:
         assert needle.lower() in text.lower(), needle
     assert {r.category for r in PORTING_RULES} == set(CATEGORIES)
 
@@ -99,8 +121,8 @@ def test_lookup_by_api_name_and_error_text():
 
 def test_comment_and_string_stripping_avoids_false_positives(tmp_path):
     (tmp_path / "a.c").write_text(
-        '/* uses <sys/epoll.h> in a comment */\n'
-        '// eventfd(0, 0) in a comment\n'
+        "/* uses <sys/epoll.h> in a comment */\n"
+        "// eventfd(0, 0) in a comment\n"
         'perror("epoll_create1");\n'
         'FILE *f = fopen("/proc/meminfo", "r");\n'
     )
@@ -114,12 +136,16 @@ def test_strip_c_comments_preserves_line_numbers():
 
 
 def test_audit_build_rules_only_apply_to_build_files(tmp_path):
-    (tmp_path / "CMakeLists.txt").write_text('if(CMAKE_SYSTEM_NAME STREQUAL "Linux")\n target_link_libraries(x rt)\nendif()\n')
+    (tmp_path / "CMakeLists.txt").write_text(
+        'if(CMAKE_SYSTEM_NAME STREQUAL "Linux")\n target_link_libraries(x rt)\nendif()\n'
+    )
     (tmp_path / "Makefile").write_text("LDLIBS = -lpthread -lrt\n")
     (tmp_path / "x.c").write_text('const char *s = "-lrt";\n')
     findings = audit_directory(tmp_path)
     assert {(f["file"], f["rule_id"]) for f in findings} == {
-        ("CMakeLists.txt", "QNX8-CMAKE-033"), ("Makefile", "QNX8-LIBS-032")}
+        ("CMakeLists.txt", "QNX8-CMAKE-033"),
+        ("Makefile", "QNX8-LIBS-032"),
+    }
 
 
 def test_socket_link_check_satisfied_by_cmake(tmp_path):

@@ -1,3 +1,5 @@
+from conftest import FIXTURES
+
 from qnx_mcp.target_ssh import (
     parse_df_output,
     parse_ifconfig_output,
@@ -5,8 +7,6 @@ from qnx_mcp.target_ssh import (
     parse_uname,
     split_sections,
 )
-
-from conftest import FIXTURES
 
 
 def test_slog2info_parses_timestamp_buffer_severity_code_message():
@@ -36,11 +36,21 @@ def test_uname_detects_qnx8():
 
 
 def test_df_parses_qnx_style_rows():
-    raw = ("Filesystem            Size      Used Available Capacity  Mounted on\n"
-           "/dev/hd0t178          1.0G      120M      904M      12%  /data/\n")
+    raw = (
+        "Filesystem            Size      Used Available Capacity  Mounted on\n"
+        "/dev/hd0t178          1.0G      120M      904M      12%  /data/\n"
+    )
     rows = parse_df_output(raw)
-    assert rows == [{"filesystem": "/dev/hd0t178", "size": "1.0G", "used": "120M", "available": "904M",
-                     "use_percent": 12, "mounted_on": "/data/"}]
+    assert rows == [
+        {
+            "filesystem": "/dev/hd0t178",
+            "size": "1.0G",
+            "used": "120M",
+            "available": "904M",
+            "use_percent": 12,
+            "mounted_on": "/data/",
+        }
+    ]
 
 
 def test_ifconfig_parses_io_sock_interfaces():

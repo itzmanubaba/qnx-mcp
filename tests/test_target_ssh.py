@@ -29,6 +29,7 @@ def fake(monkeypatch):
         monkeypatch.setattr(target_ssh.subprocess, "run", f)
         monkeypatch.setattr("qnx_mcp.elf_check.describe_with_file", lambda path: None)
         return f
+
     return _install
 
 

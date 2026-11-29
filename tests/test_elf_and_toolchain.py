@@ -36,8 +36,9 @@ def test_unknown_os_elf_warns_and_non_elf_rejected(elf_factory, tmp_path):
     assert not verify_qnx_binary(tmp_path / "script.sh", "x86_64")["ok"]
 
 
-@pytest.mark.parametrize("arch,variant,proc", [("x86_64", "gcc_ntox86_64", "x86_64"),
-                                               ("aarch64le", "gcc_ntoaarch64le", "aarch64")])
+@pytest.mark.parametrize(
+    "arch,variant,proc", [("x86_64", "gcc_ntox86_64", "x86_64"), ("aarch64le", "gcc_ntoaarch64le", "aarch64")]
+)
 def test_toolchain_generation(arch, variant, proc):
     t = generate_cmake_toolchain(arch)
     assert "set(CMAKE_SYSTEM_NAME QNX)" in t

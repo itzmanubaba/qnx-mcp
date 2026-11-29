@@ -4,12 +4,12 @@ All settings come from environment variables so the same server binary can be
 pointed at a shared QEMU VM (port 2222) or a dedicated one (e.g. port 2223)
 purely through the MCP client's ``env`` block.
 """
+
 from __future__ import annotations
 
 import os
 import re
 from pathlib import Path
-from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -22,10 +22,10 @@ _SAFE_REMOTE_PATH = re.compile(r"^/[A-Za-z0-9._/\-]*$")
 SUPPORTED_ARCHES = ("x86_64", "aarch64le")
 
 
-def sdp_candidates() -> List[Path]:
+def sdp_candidates() -> list[Path]:
     """Ordered list of places a QNX SDP 8.0 install commonly lives."""
     home = Path.home()
-    cands: List[Path] = []
+    cands: list[Path] = []
     env_dir = os.environ.get("QNX_SDP_DIR")
     if env_dir:
         cands.append(Path(env_dir).expanduser())
@@ -75,12 +75,10 @@ class QnxMcpConfig(BaseModel):
             os.environ.get("QNX_SSH_KEY", str(Path.home() / ".ssh" / "id_ed25519"))
         ).expanduser()
     )
-    remote_workdir: str = Field(
-        default_factory=lambda: os.environ.get("QNX_REMOTE_WORKDIR", "/data/qnx-mcp")
-    )
+    remote_workdir: str = Field(default_factory=lambda: os.environ.get("QNX_REMOTE_WORKDIR", "/data/qnx-mcp"))
     default_arch: str = Field(default_factory=lambda: os.environ.get("QNX_ARCH", "x86_64"))
     command_timeout_s: int = Field(default_factory=lambda: int(os.environ.get("QNX_CMD_TIMEOUT_S", "120")))
-    vm_dir: Optional[Path] = Field(
+    vm_dir: Path | None = Field(
         default_factory=lambda: Path(os.environ["QNX_VM_DIR"]).expanduser() if os.environ.get("QNX_VM_DIR") else None
     )
 

@@ -18,6 +18,7 @@ The work happens in a scratch copy, so samples/ are never modified.
   .venv/bin/python scripts/demo_port_loop.py            # full live loop (needs SDP 8.0 + QEMU)
   .venv/bin/python scripts/demo_port_loop.py --offline  # steps 1, 2 and 6 only (no SDP / target needed)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,7 +29,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _mcp_harness import REPO, McpHarness, StepFailed, banner  # noqa: E402
+from _mcp_harness import REPO, McpHarness, StepFailed, banner
 
 UNPORTED = REPO / "samples" / "linux_port_demo"
 PORTED = REPO / "samples" / "linux_port_demo_ported"
@@ -69,8 +70,11 @@ async def run(args: argparse.Namespace) -> int:
                 if c1["returncode"] == -1:
                     raise StepFailed("QNX SDP 8.0 not found: " + c1["stderr"])
                 h.check("build fails on QNX", not c1["ok"])
-                h.check("diagnostic mapped to QNX8-EPOLL-002", "QNX8-EPOLL-002" in rule_ids(c1),
-                        next((d["message"] for d in c1["diagnostics"] if "epoll" in d["message"]), ""))
+                h.check(
+                    "diagnostic mapped to QNX8-EPOLL-002",
+                    "QNX8-EPOLL-002" in rule_ids(c1),
+                    next((d["message"] for d in c1["diagnostics"] if "epoll" in d["message"]), ""),
+                )
 
                 banner("4. patch source only -> link errors")
                 shutil.copy2(PORTED / "ring_server.c", work / "ring_server.c")
@@ -100,20 +104,30 @@ async def run(args: argparse.Namespace) -> int:
                 banner("7. qnx_deploy_and_run (live on QNX 8.0)")
                 r = await h.call("qnx_deploy_and_run", {"local_binary": binary, "args": ["-n", "5", "-i", "50"]})
                 h.check("exit code 0", r.get("returncode") == 0, r.get("stderr", "")[:200])
-                h.check("all datagrams round-tripped via io-sock", "sent=5 received=5 OK" in r["stdout"],
-                        r["stdout"].strip())
+                h.check(
+                    "all datagrams round-tripped via io-sock",
+                    "sent=5 received=5 OK" in r["stdout"],
+                    r["stdout"].strip(),
+                )
 
                 banner("8. background run + qnx_inspect_pidin")
-                bg = await h.call("qnx_deploy_and_run", {"local_binary": binary, "background": True,
-                                                         "args": ["-n", "3", "-i", "200", "-H", "5000"]})
+                bg = await h.call(
+                    "qnx_deploy_and_run",
+                    {"local_binary": binary, "background": True, "args": ["-n", "3", "-i", "200", "-H", "5000"]},
+                )
                 h.check("spawned in background", bg["ok"] and bg["pid"], f"pid={bg.get('pid')}")
                 await asyncio.sleep(1.5)
                 p = await h.call("qnx_inspect_pidin", {"pid": bg["pid"]})
                 for t in p["threads"]:
-                    print(f"     pid={t['pid']} tid={t['tid']} prio={t['priority']:<5} {t['state']:<10} {t['blocked_on']}")
+                    print(
+                        f"     pid={t['pid']} tid={t['tid']} prio={t['priority']:<5} {t['state']:<10} {t['blocked_on']}"
+                    )
                 h.check("ring_server threads visible", p["count"] >= 2, str(p["summary"]))
-                h.check("receiver at explicit SCHED_RR priority 15",
-                        any(t["priority_num"] == 15 and t["policy"] == "RR" for t in p["threads"]), soft=True)
+                h.check(
+                    "receiver at explicit SCHED_RR priority 15",
+                    any(t["priority_num"] == 15 and t["policy"] == "RR" for t in p["threads"]),
+                    soft=True,
+                )
 
                 banner("9. qnx_read_slog2")
                 await asyncio.sleep(4)

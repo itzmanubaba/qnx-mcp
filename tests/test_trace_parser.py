@@ -1,8 +1,8 @@
 import re
 
-from qnx_mcp.trace_parser import LICENSE_NOTE, parse_traceprinter_output, summarize_traceprinter_text
-
 from conftest import FIXTURES
+
+from qnx_mcp.trace_parser import LICENSE_NOTE, parse_traceprinter_output, summarize_traceprinter_text
 
 TEXT = (FIXTURES / "traceprinter_sample.txt").read_text()
 
@@ -31,8 +31,12 @@ def test_structural_summary_counts():
 
 def test_advisories_detect_mutex_and_priority_inheritance():
     codes = {a["code"] for a in summarize_traceprinter_text(TEXT)["advisories"]}
-    assert {"MUTEX_CONTENTION", "PRIORITY_INHERITANCE_BOOST", "HIGH_PRIORITY_CLIENT_BLOCKED",
-            "SCHEDULING_CHANGES"} <= codes
+    assert {
+        "MUTEX_CONTENTION",
+        "PRIORITY_INHERITANCE_BOOST",
+        "HIGH_PRIORITY_CLIENT_BLOCKED",
+        "SCHEDULING_CHANGES",
+    } <= codes
 
 
 def test_summary_contains_no_timing_or_benchmark_figures():

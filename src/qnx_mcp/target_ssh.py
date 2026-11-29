@@ -10,6 +10,7 @@ Safety rules applied to everything sent to the target:
 * every argument is ``shlex.quote``d, NUL bytes are rejected;
 * timeouts are clamped, stdin is never inherited (it carries MCP JSON-RPC).
 """
+
 from __future__ import annotations
 
 import logging
@@ -17,7 +18,6 @@ import re
 import shlex
 import subprocess
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from .config import QnxMcpConfig
 from .elf_check import verify_qnx_binary
@@ -46,7 +46,7 @@ def safe_remote_name(name: str) -> str:
     return cleaned[:128]
 
 
-def quote_args(args: Optional[List[str]]) -> str:
+def quote_args(args: list[str] | None) -> str:
     args = list(args or [])
     if len(args) > MAX_ARGS:
         raise UnsafeArgument(f"too many arguments ({len(args)} > {MAX_ARGS})")
@@ -58,23 +58,30 @@ def quote_args(args: Optional[List[str]]) -> str:
     return " ".join(shlex.quote(a) for a in args)
 
 
-def _common_opts(cfg: QnxMcpConfig) -> List[str]:
+def _common_opts(cfg: QnxMcpConfig) -> list[str]:
     opts = [
-        "-o", "StrictHostKeyChecking=no",
-        "-o", "UserKnownHostsFile=/dev/null",
-        "-o", "LogLevel=ERROR",
-        "-o", "ConnectTimeout=5",
-        "-o", "BatchMode=yes",
-        "-o", "ServerAliveInterval=5",
-        "-o", "ServerAliveCountMax=3",
+        "-o",
+        "StrictHostKeyChecking=no",
+        "-o",
+        "UserKnownHostsFile=/dev/null",
+        "-o",
+        "LogLevel=ERROR",
+        "-o",
+        "ConnectTimeout=5",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ServerAliveInterval=5",
+        "-o",
+        "ServerAliveCountMax=3",
     ]
     if cfg.ssh_key.exists():
         opts += ["-i", str(cfg.ssh_key)]
     return opts
 
 
-def _ssh_base_args(cfg: QnxMcpConfig) -> List[str]:
-    return ["ssh", "-p", str(cfg.target_port)] + _common_opts(cfg) + [f"{cfg.target_user}@{cfg.target_host}"]
+def _ssh_base_args(cfg: QnxMcpConfig) -> list[str]:
+    return ["ssh", "-p", str(cfg.target_port), *_common_opts(cfg), f"{cfg.target_user}@{cfg.target_host}"]
 
 
 def _result(proc: subprocess.CompletedProcess) -> dict:
@@ -85,7 +92,7 @@ def ssh_exec(cfg: QnxMcpConfig, remote_cmd: str, timeout_s: int = 15) -> dict:
     """Run a shell command on the QNX target. ``returncode`` 255 means an SSH transport failure."""
     if "\x00" in remote_cmd:
         raise UnsafeArgument("remote command contains NUL byte")
-    cmd = _ssh_base_args(cfg) + [remote_cmd]
+    cmd = [*_ssh_base_args(cfg), remote_cmd]
     timeout_s = clamp_timeout(timeout_s)
     log.info("ssh %s: %s", cfg.endpoint, remote_cmd)
     try:
@@ -95,17 +102,33 @@ def ssh_exec(cfg: QnxMcpConfig, remote_cmd: str, timeout_s: int = 15) -> dict:
         return res
     except subprocess.TimeoutExpired as exc:
         out = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-        return {"ok": False, "returncode": 124, "stdout": out, "stderr": f"SSH command timed out after {timeout_s}s",
-                "timed_out": True}
+        return {
+            "ok": False,
+            "returncode": 124,
+            "stdout": out,
+            "stderr": f"SSH command timed out after {timeout_s}s",
+            "timed_out": True,
+        }
     except FileNotFoundError:
-        return {"ok": False, "returncode": -1, "stdout": "", "stderr": "ssh binary not found on host",
-                "transport_error": True}
+        return {
+            "ok": False,
+            "returncode": -1,
+            "stdout": "",
+            "stderr": "ssh binary not found on host",
+            "transport_error": True,
+        }
 
 
 def scp_upload(cfg: QnxMcpConfig, local_path: Path, remote_path: str, timeout_s: int = 30) -> dict:
     """Upload a file. Tries scp, then falls back to ``ssh 'cat > file'`` (works without sftp-server)."""
-    cmd = ["scp", "-q", "-P", str(cfg.target_port)] + _common_opts(cfg) + [
-        str(local_path), f"{cfg.target_user}@{cfg.target_host}:{remote_path}"
+    cmd = [
+        "scp",
+        "-q",
+        "-P",
+        str(cfg.target_port),
+        *_common_opts(cfg),
+        str(local_path),
+        f"{cfg.target_user}@{cfg.target_host}:{remote_path}",
     ]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, stdin=subprocess.DEVNULL)
@@ -120,8 +143,10 @@ def scp_upload(cfg: QnxMcpConfig, local_path: Path, remote_path: str, timeout_s:
     try:
         with open(local_path, "rb") as fh:
             proc = subprocess.run(
-                _ssh_base_args(cfg) + [f"cat > {shlex.quote(remote_path)}"],
-                stdin=fh, capture_output=True, timeout=timeout_s,
+                [*_ssh_base_args(cfg), f"cat > {shlex.quote(remote_path)}"],
+                stdin=fh,
+                capture_output=True,
+                timeout=timeout_s,
             )
         return {
             "ok": proc.returncode == 0,
@@ -139,12 +164,19 @@ def ssh_download(cfg: QnxMcpConfig, remote_path: str, local_path: Path, timeout_
     try:
         with open(local_path, "wb") as fh:
             proc = subprocess.run(
-                _ssh_base_args(cfg) + [f"cat {shlex.quote(remote_path)}"],
-                stdout=fh, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=timeout_s,
+                [*_ssh_base_args(cfg), f"cat {shlex.quote(remote_path)}"],
+                stdout=fh,
+                stderr=subprocess.PIPE,
+                stdin=subprocess.DEVNULL,
+                timeout=timeout_s,
             )
         size = local_path.stat().st_size
-        return {"ok": proc.returncode == 0 and size > 0, "returncode": proc.returncode, "bytes": size,
-                "stderr": proc.stderr.decode(errors="replace")}
+        return {
+            "ok": proc.returncode == 0 and size > 0,
+            "returncode": proc.returncode,
+            "bytes": size,
+            "stderr": proc.stderr.decode(errors="replace"),
+        }
     except subprocess.TimeoutExpired:
         return {"ok": False, "returncode": 124, "bytes": 0, "stderr": f"download timed out after {timeout_s}s"}
 
@@ -154,9 +186,9 @@ def ssh_download(cfg: QnxMcpConfig, remote_path: str, local_path: Path, timeout_
 _POLICY = {"f": "FIFO", "r": "RR", "o": "OTHER", "s": "SPORADIC"}
 
 
-def parse_pidin_output(raw: str) -> List[dict]:
+def parse_pidin_output(raw: str) -> list[dict]:
     """Parse ``pidin`` / ``pidin -F '%a %b %N %p %J %B'`` rows."""
-    rows: List[dict] = []
+    rows: list[dict] = []
     for line in raw.splitlines():
         s = line.strip()
         if not s or s.lower().startswith("pid "):
@@ -180,8 +212,8 @@ def parse_pidin_output(raw: str) -> List[dict]:
     return rows
 
 
-def summarize_threads(rows: List[dict]) -> dict:
-    states: Dict[str, int] = {}
+def summarize_threads(rows: list[dict]) -> dict:
+    states: dict[str, int] = {}
     for r in rows:
         states[r["state"]] = states.get(r["state"], 0) + 1
     return {
@@ -201,13 +233,13 @@ _SLOG2_RE = re.compile(
 )
 
 
-def parse_slog2info_output(raw: str) -> List[dict]:
+def parse_slog2info_output(raw: str) -> list[dict]:
     """Parse ``slog2info`` output into {timestamp, buffer_set, pid, buffer, severity, code, message}.
 
     Lines that do not match the documented layout are kept as ``{"raw": ..., "parsed": False}``;
     indented continuation lines are appended to the previous entry's message.
     """
-    entries: List[dict] = []
+    entries: list[dict] = []
     for line in raw.splitlines():
         if not line.strip():
             continue
@@ -248,7 +280,7 @@ def parse_uname(raw: str) -> dict:
     return out
 
 
-def parse_df_output(raw: str) -> List[dict]:
+def parse_df_output(raw: str) -> list[dict]:
     rows = []
     for line in raw.splitlines():
         toks = line.split()
@@ -270,10 +302,10 @@ def parse_df_output(raw: str) -> List[dict]:
     return rows
 
 
-def parse_ifconfig_output(raw: str) -> List[dict]:
+def parse_ifconfig_output(raw: str) -> list[dict]:
     """Parse FreeBSD-style ``ifconfig`` output produced by QNX 8.0 io-sock."""
-    ifaces: List[dict] = []
-    cur: Optional[dict] = None
+    ifaces: list[dict] = []
+    cur: dict | None = None
     for line in raw.splitlines():
         hm = re.match(r"^(?P<name>[A-Za-z][\w.]*):\s+flags=\w+<(?P<flags>[^>]*)>(?:.*?\bmtu\s+(?P<mtu>\d+))?", line)
         if hm:
@@ -314,9 +346,9 @@ def parse_ifconfig_output(raw: str) -> List[dict]:
     return ifaces
 
 
-def split_sections(raw: str, marker_prefix: str = "__QNXMCP_") -> Dict[str, str]:
+def split_sections(raw: str, marker_prefix: str = "__QNXMCP_") -> dict[str, str]:
     """Split output of a multi-command probe delimited by ``__QNXMCP_<NAME>__`` lines."""
-    sections: Dict[str, List[str]] = {}
+    sections: dict[str, list[str]] = {}
     cur = None
     pat = re.compile(rf"^{re.escape(marker_prefix)}(\w+?)__\s*$")
     for line in raw.splitlines():
@@ -331,10 +363,11 @@ def split_sections(raw: str, marker_prefix: str = "__QNXMCP_") -> Dict[str, str]
 
 # --------------------------------------------------------------------------- deploy
 
+
 def deploy_and_run_binary(
     cfg: QnxMcpConfig,
     local_binary: Path,
-    args: Optional[List[str]] = None,
+    args: list[str] | None = None,
     timeout_s: int = 15,
     background: bool = False,
     verify_elf: bool = True,
@@ -377,16 +410,21 @@ def deploy_and_run_binary(
 
     if background:
         out_file = shlex.quote(f"{remote_bin}.out")
-        # Background ONLY the binary. `a && b && bin &` backgrounds the whole and-list in a subshell,
-        # so $! would be the subshell's pid and the binary a child with a different pid (seen on QNX 8.0).
         cmd = (
             f"chmod +x {qbin} && cd {qdir} || exit 1; "
             f"{qbin} {arg_str} </dev/null >{out_file} 2>&1 & echo __QNXMCP_PID__=$!"
         )
         res = ssh_exec(cfg, cmd, timeout_s=15)
         m = re.search(r"__QNXMCP_PID__=(\d+)", res.get("stdout", ""))
-        return {**base, "stage": "spawn", **res, "background": True, "pid": int(m.group(1)) if m else None,
-                "output_file": f"{remote_bin}.out", "ok": res["ok"] and m is not None}
+        return {
+            **base,
+            "stage": "spawn",
+            **res,
+            "background": True,
+            "pid": int(m.group(1)) if m else None,
+            "output_file": f"{remote_bin}.out",
+            "ok": res["ok"] and m is not None,
+        }
 
     res = ssh_exec(cfg, f"chmod +x {qbin} && cd {qdir} && {qbin} {arg_str}".rstrip(), timeout_s=timeout_s)
     out = {**base, "stage": "exec", **res}

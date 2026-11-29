@@ -1,0 +1,93 @@
+"""Repository invariants: each test turns a mistake actually made while building qnx-mcp into a check."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from qnx_mcp.config import discover_sdp_dir
+
+REPO = Path(__file__).resolve().parents[1]
+DOCS = [REPO / "README.md", REPO / "codelab" / "CODELAB.md"]
+SKIP_DIRS = {".git", ".venv", ".pytest_cache", ".ruff_cache", "__pycache__", "fixtures", "captures"}
+SDP_DIR = discover_sdp_dir()
+HAS_SDP = (SDP_DIR / "qnxsdp-env.sh").is_file()
+REAL_HOME = os.environ.get("HOME", "")
+
+
+def repo_text_files():
+    for path in REPO.rglob("*"):
+        if path.is_file() and not SKIP_DIRS.intersection(path.relative_to(REPO).parts):
+            try:
+                yield path, path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+
+
+@pytest.mark.parametrize("script", sorted((REPO / "scripts").glob("*.sh")), ids=lambda p: p.name)
+def test_shell_scripts_are_executable_and_lint_clean(script):
+    assert os.access(script, os.X_OK), f"{script.name} lost its executable bit"
+    subprocess.run(["bash", "-n", str(script)], check=True)
+    if shutil.which("shellcheck"):
+        res = subprocess.run(["shellcheck", str(script)], capture_output=True, text=True)
+        assert res.returncode == 0, res.stdout
+
+
+@pytest.mark.parametrize("makefile", sorted(REPO.glob("samples/*/Makefile")), ids=lambda p: p.parent.name)
+def test_sample_makefiles_pin_the_qnx_compiler(makefile):
+    text = makefile.read_text()
+    assert not re.search(r"^\s*(CC|CXX)\s*\?=", text, re.M), (
+        "GNU make predefines CC=cc, so `CC ?= qcc` never applies and the build silently uses the host compiler. "
+        "Use `CC := qcc -Vgcc_nto$(ARCH)`."
+    )
+    assert re.search(r"^\s*CC\s*:=\s*qcc\b", text, re.M)
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)
+def test_doc_json_examples_are_valid_json(doc):
+    text = doc.read_text()
+    for m in re.finditer(r"```json\n(.*?)```", text, re.S):
+        line = text[: m.start()].count("\n") + 1
+        try:
+            json.loads(m.group(1))
+        except json.JSONDecodeError as exc:
+            pytest.fail(f"{doc.name}:{line}: ```json block is not valid JSON ({exc}); quote real captured values")
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)
+def test_docs_quote_real_values_not_placeholders(doc):
+    hits = re.findall(r"<(?:pid|port|n|k|m|placeholder)s?>", doc.read_text())
+    assert not hits, f"{doc.name} has placeholder values {sorted(set(hits))}; use docs/captures/*.json"
+
+
+SECRET_PATTERNS = {
+    "private key": re.compile(r"-----BEGIN (?:OPENSSH|RSA|EC|DSA) PRIVATE KEY-----"),
+    "GitHub token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})"),
+    "Hugging Face token": re.compile(r"\bhf_[A-Za-z0-9]{30,}"),
+    "literal myQNX password": re.compile(r"-myqnx\.password\s+(?![\"']?\$)\S+"),
+    "QNX license key": re.compile(r"\b[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}\b"),
+}
+
+
+def test_no_secrets_in_repository():
+    found = [
+        f"{path.relative_to(REPO)}: {name}"
+        for path, text in repo_text_files()
+        for name, pattern in SECRET_PATTERNS.items()
+        if pattern.search(text)
+    ]
+    assert not found, found
+
+
+@pytest.mark.skipif(not HAS_SDP, reason="QNX SDP 8.0 not installed on this host")
+@pytest.mark.parametrize("sample", ["hello_rt", "linux_port_demo_ported"])
+def test_c_samples_build_warning_free_with_qcc(sample, tmp_path):
+    work = shutil.copytree(REPO / "samples" / sample, tmp_path / sample)
+    script = f"source {SDP_DIR}/qnxsdp-env.sh >/dev/null && make -C {work} CC='qcc -Vgcc_ntox86_64 -Werror'"
+    env = {**os.environ, "HOME": REAL_HOME}
+    res = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=180, env=env)
+    assert res.returncode == 0, res.stdout + res.stderr

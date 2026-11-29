@@ -8,16 +8,16 @@ static executables and shared objects).  Linux binaries are recognised by a
 No ``readelf``/``file`` dependency is required; ``file`` is consulted only for an
 optional human-readable description.
 """
+
 from __future__ import annotations
 
 import shutil
 import struct
 import subprocess
 from pathlib import Path
-from typing import Dict, List, Optional
 
-EM_NAMES: Dict[int, str] = {3: "x86", 40: "arm", 62: "x86_64", 183: "aarch64", 243: "riscv"}
-ARCH_TO_EM: Dict[str, int] = {"x86_64": 62, "aarch64le": 183, "aarch64": 183}
+EM_NAMES: dict[int, str] = {3: "x86", 40: "arm", 62: "x86_64", 183: "aarch64", 243: "riscv"}
+ARCH_TO_EM: dict[str, int] = {"x86_64": 62, "aarch64le": 183, "aarch64": 183}
 ET_NAMES = {1: "REL", 2: "EXEC", 3: "DYN", 4: "CORE"}
 PT_INTERP, PT_NOTE = 3, 4
 SHT_NOTE = 7
@@ -28,8 +28,8 @@ class ElfError(ValueError):
     pass
 
 
-def _parse_notes(blob: bytes, endian: str) -> List[str]:
-    owners: List[str] = []
+def _parse_notes(blob: bytes, endian: str) -> list[str]:
+    owners: list[str] = []
     off = 0
     while off + 12 <= len(blob):
         namesz, descsz, _ntype = struct.unpack_from(endian + "III", blob, off)
@@ -56,14 +56,40 @@ def inspect_elf(path: Path) -> dict:
     endian = "<" if ei_data == 1 else ">"
     is64 = ei_class == 2
     if is64:
-        (e_type, e_machine, _v, _entry, e_phoff, e_shoff, _flags, _ehsize, e_phentsize, e_phnum,
-         e_shentsize, e_shnum, _shstrndx) = struct.unpack_from(endian + "HHIQQQIHHHHHH", data, 16)
+        (
+            e_type,
+            e_machine,
+            _v,
+            _entry,
+            e_phoff,
+            e_shoff,
+            _flags,
+            _ehsize,
+            e_phentsize,
+            e_phnum,
+            e_shentsize,
+            e_shnum,
+            _shstrndx,
+        ) = struct.unpack_from(endian + "HHIQQQIHHHHHH", data, 16)
     else:
-        (e_type, e_machine, _v, _entry, e_phoff, e_shoff, _flags, _ehsize, e_phentsize, e_phnum,
-         e_shentsize, e_shnum, _shstrndx) = struct.unpack_from(endian + "HHIIIIIHHHHHH", data, 16)
+        (
+            e_type,
+            e_machine,
+            _v,
+            _entry,
+            e_phoff,
+            e_shoff,
+            _flags,
+            _ehsize,
+            e_phentsize,
+            e_phnum,
+            e_shentsize,
+            e_shnum,
+            _shstrndx,
+        ) = struct.unpack_from(endian + "HHIIIIIHHHHHH", data, 16)
 
-    interp: Optional[str] = None
-    note_owners: List[str] = []
+    interp: str | None = None
+    note_owners: list[str] = []
     for i in range(e_phnum):
         off = e_phoff + i * e_phentsize
         if off + e_phentsize > len(data):
@@ -91,8 +117,8 @@ def inspect_elf(path: Path) -> dict:
 
     interp_l = (interp or "").lower()
     is_qnx = "ldqnx" in interp_l or "QNX" in note_owners
-    is_linux = "ld-linux" in interp_l or "/lib64/ld-" in interp_l or ei_osabi == 3 or (
-        not is_qnx and "GNU" in note_owners
+    is_linux = (
+        "ld-linux" in interp_l or "/lib64/ld-" in interp_l or ei_osabi == 3 or (not is_qnx and "GNU" in note_owners)
     )
     return {
         "path": str(path),
@@ -109,7 +135,7 @@ def inspect_elf(path: Path) -> dict:
     }
 
 
-def describe_with_file(path: Path) -> Optional[str]:
+def describe_with_file(path: Path) -> str | None:
     exe = shutil.which("file")
     if not exe:
         return None

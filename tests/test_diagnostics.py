@@ -1,7 +1,7 @@
+from conftest import FIXTURES
+
 from qnx_mcp.sdp_runner import parse_qcc_diagnostics, run_in_sdp_env
 from qnx_mcp.target_ssh import parse_pidin_output, summarize_threads
-
-from conftest import FIXTURES
 
 
 def test_parse_qcc_diagnostics():
@@ -65,7 +65,7 @@ def test_parse_pidin_output():
 def test_parse_pidin_policy_priority_and_summary():
     rows = parse_pidin_output((FIXTURES / "pidin_sample.txt").read_text())
     assert len(rows) == 6
-    rx = [r for r in rows if r["pid"] == 4104205 and r["tid"] == 2][0]
+    rx = next(r for r in rows if r["pid"] == 4104205 and r["tid"] == 2)
     assert (rx["priority_num"], rx["policy"]) == (15, "RR")
     assert rows[0]["policy"] == "FIFO"
     s = summarize_threads(rows)

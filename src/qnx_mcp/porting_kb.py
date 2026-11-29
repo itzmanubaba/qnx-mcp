@@ -15,12 +15,13 @@ C/C++ sources or build files by :func:`audit_directory`) and an optional
 ``example`` / ``diag_example`` are known-positive inputs, used by the unit tests
 so that every rule is proven to fire.
 """
+
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
 
 CATEGORIES = (
     "networking",
@@ -43,10 +44,10 @@ class PortingRule:
     severity: str
     explanation: str
     qnx8_fix: str
-    source_pattern: Optional[str] = None
-    diag_pattern: Optional[str] = None
-    applies_to: Tuple[str, ...] = ("source",)  # "source" and/or "build"
-    keywords: Tuple[str, ...] = ()
+    source_pattern: str | None = None
+    diag_pattern: str | None = None
+    applies_to: tuple[str, ...] = ("source",)  # "source" and/or "build"
+    keywords: tuple[str, ...] = ()
     example: str = ""
     diag_example: str = ""
     fix_snippet: str = ""
@@ -67,7 +68,7 @@ class PortingRule:
 
 R = PortingRule  # brevity in the table below
 
-PORTING_RULES: List[PortingRule] = [
+PORTING_RULES: list[PortingRule] = [
     # ------------------------------------------------------------------ networking
     R(
         id="QNX8-SOCK-001",
@@ -107,10 +108,7 @@ PORTING_RULES: List[PortingRule] = [
         keywords=("epoll", "event loop", "poll", "select", "ionotify"),
         example="#include <sys/epoll.h>",
         diag_example="ring_server.c:11:10: fatal error: sys/epoll.h: No such file or directory",
-        fix_snippet=(
-            "struct pollfd pfd = { .fd = sock, .events = POLLIN };\n"
-            "int n = poll(&pfd, 1, timeout_ms);"
-        ),
+        fix_snippet=("struct pollfd pfd = { .fd = sock, .events = POLLIN };\nint n = poll(&pfd, 1, timeout_ms);"),
     ),
     R(
         id="QNX8-APS-003",
@@ -154,7 +152,7 @@ PORTING_RULES: List[PortingRule] = [
         keywords=("affinity", "cpu", "core", "runmask", "pin", "cpu_set_t", "ThreadCtl"),
         example="sched_setaffinity(0, sizeof(cpuset), &cpuset);",
         diag_example="ring_server.c:15:5: error: unknown type name 'cpu_set_t'",
-        fix_snippet="if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)0x1) == -1) perror(\"ThreadCtl\");",
+        fix_snippet='if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)0x1) == -1) perror("ThreadCtl");',
     ),
     R(
         id="QNX8-EVENTFD-005",
@@ -197,8 +195,7 @@ PORTING_RULES: List[PortingRule] = [
         category="networking",
         severity="warning",
         explanation=(
-            "io-sock is FreeBSD-derived: the 'hold partial frames' option is TCP_NOPUSH, and MSG_MORE "
-            "does not exist."
+            "io-sock is FreeBSD-derived: the 'hold partial frames' option is TCP_NOPUSH, and MSG_MORE does not exist."
         ),
         qnx8_fix="Use TCP_NOPUSH under #ifdef __QNX__ (setsockopt(fd, IPPROTO_TCP, TCP_NOPUSH, &on, sizeof on)); drop MSG_MORE or use writev().",
         source_pattern=r"\b(TCP_CORK|MSG_MORE)\b",
@@ -606,7 +603,13 @@ PORTING_RULES: List[PortingRule] = [
             "use `qnx_capture_trace` to see which threads block in the MUTEX state."
         ),
         source_pattern=r"\bPTHREAD_PRIO_NONE\b",
-        keywords=("priority inheritance", "mutex", "prio_inherit", "priority inversion", "pthread_mutexattr_setprotocol"),
+        keywords=(
+            "priority inheritance",
+            "mutex",
+            "prio_inherit",
+            "priority inversion",
+            "pthread_mutexattr_setprotocol",
+        ),
         example="pthread_mutexattr_setprotocol(&ma, PTHREAD_PRIO_NONE);",
     ),
     # ------------------------------------------------------------------ build system
@@ -639,7 +642,7 @@ PORTING_RULES: List[PortingRule] = [
             "fails with 'cannot find -lrt' when the SDP ships no such library."
         ),
         qnx8_fix=(
-            "Remove the flags on QNX (CMake: if(NOT CMAKE_SYSTEM_NAME STREQUAL \"QNX\") ... endif(); "
+            'Remove the flags on QNX (CMake: if(NOT CMAKE_SYSTEM_NAME STREQUAL "QNX") ... endif(); '
             "prefer find_package(Threads) and ${CMAKE_DL_LIBS}, which are empty when not needed)."
         ),
         source_pattern=r"(?<![\w-])-l(rt|dl|util)\b",
@@ -651,15 +654,15 @@ PORTING_RULES: List[PortingRule] = [
     ),
     R(
         id="QNX8-CMAKE-033",
-        title="CMake logic keyed on Linux (if(LINUX), CMAKE_SYSTEM_NAME STREQUAL \"Linux\")",
+        title='CMake logic keyed on Linux (if(LINUX), CMAKE_SYSTEM_NAME STREQUAL "Linux")',
         category="build-system",
         severity="warning",
         explanation=(
-            "With a QNX toolchain file CMAKE_SYSTEM_NAME is \"QNX\" (and the QNXNTO variable is set), so "
+            'With a QNX toolchain file CMAKE_SYSTEM_NAME is "QNX" (and the QNXNTO variable is set), so '
             "Linux-only branches are skipped and generic UNIX branches may pull in Linux assumptions."
         ),
         qnx8_fix=(
-            "Add explicit QNX branches: if(CMAKE_SYSTEM_NAME STREQUAL \"QNX\") target_link_libraries(... socket) "
+            'Add explicit QNX branches: if(CMAKE_SYSTEM_NAME STREQUAL "QNX") target_link_libraries(... socket) '
             "and add_compile_definitions(_QNX_SOURCE). Configure with "
             "-DCMAKE_TOOLCHAIN_FILE=qnx800-x86_64.cmake (see qnx_generate_cmake_toolchain)."
         ),
@@ -680,8 +683,8 @@ PORTING_RULES: List[PortingRule] = [
         ),
         qnx8_fix=(
             "Refresh config.sub/config.guess (autoreconf -fi), then run "
-            "./configure --host=x86_64-pc-nto-qnx8.0.0 CC=\"qcc -Vgcc_ntox86_64\" CFLAGS=\"-D_QNX_SOURCE\" "
-            "LIBS=\"-lsocket\"; pre-seed cache variables (ac_cv_*) for run-time tests."
+            './configure --host=x86_64-pc-nto-qnx8.0.0 CC="qcc -Vgcc_ntox86_64" CFLAGS="-D_QNX_SOURCE" '
+            'LIBS="-lsocket"; pre-seed cache variables (ac_cv_*) for run-time tests.'
         ),
         source_pattern=r"(\bAC_RUN_IFELSE\b|\bAC_CANONICAL_HOST\b|\*-\*-linux\*\)|\bhost_os\b.*linux)",
         diag_pattern=r"(Invalid configuration [`']?\w+-\w+-nto|machine [`']?\S+' not recognized|cannot run test program while cross compiling)",
@@ -706,19 +709,43 @@ PORTING_RULES: List[PortingRule] = [
     ),
 ]
 
-_RULES_BY_ID: Dict[str, PortingRule] = {r.id: r for r in PORTING_RULES}
+_RULES_BY_ID: dict[str, PortingRule] = {r.id: r for r in PORTING_RULES}
 
 _STOPWORDS = {
-    "the", "and", "for", "with", "how", "what", "use", "using", "qnx", "linux", "to", "on", "in",
-    "of", "a", "an", "is", "do", "i", "my", "replace", "instead", "port", "porting", "8.0", "qnx8",
+    "the",
+    "and",
+    "for",
+    "with",
+    "how",
+    "what",
+    "use",
+    "using",
+    "qnx",
+    "linux",
+    "to",
+    "on",
+    "in",
+    "of",
+    "a",
+    "an",
+    "is",
+    "do",
+    "i",
+    "my",
+    "replace",
+    "instead",
+    "port",
+    "porting",
+    "8.0",
+    "qnx8",
 }
 
 
-def get_rule(rule_id: str) -> Optional[PortingRule]:
+def get_rule(rule_id: str) -> PortingRule | None:
     return _RULES_BY_ID.get(rule_id.upper())
 
 
-def lookup_rules(query: str, limit: int = 10, category: Optional[str] = None) -> List[dict]:
+def lookup_rules(query: str, limit: int = 10, category: str | None = None) -> list[dict]:
     """Rank rules by relevance to a free-text query, an API name, a header, or a rule ID."""
     q = query.strip()
     if not q:
@@ -751,9 +778,9 @@ def lookup_rules(query: str, limit: int = 10, category: Optional[str] = None) ->
     return [dict(r.to_dict(), score=s) for s, r in scored[:limit]]
 
 
-def match_diagnostics(compiler_output: str) -> List[dict]:
+def match_diagnostics(compiler_output: str) -> list[dict]:
     """Return rules whose diagnostic (or source) pattern appears in qcc/ld output."""
-    hits: List[dict] = []
+    hits: list[dict] = []
     for rule in PORTING_RULES:
         pat = rule.diag_pattern or rule.source_pattern
         if pat and re.search(pat, compiler_output, re.IGNORECASE | re.MULTILINE):
@@ -765,8 +792,17 @@ def match_diagnostics(compiler_output: str) -> List[dict]:
 
 SOURCE_EXTS = {".c", ".cc", ".cpp", ".cxx", ".c++", ".h", ".hh", ".hpp", ".hxx", ".inl"}
 BUILD_EXTS = {".cmake", ".mk", ".am", ".ac", ".in", ".pro", ".bp", ".build", ".sh"}
-BUILD_NAMES = {"Makefile", "makefile", "GNUmakefile", "CMakeLists.txt", "configure.ac", "configure.in",
-               "meson.build", "Makefile.am", "Makefile.in"}
+BUILD_NAMES = {
+    "Makefile",
+    "makefile",
+    "GNUmakefile",
+    "CMakeLists.txt",
+    "configure.ac",
+    "configure.in",
+    "meson.build",
+    "Makefile.am",
+    "Makefile.in",
+}
 SKIP_DIRS = {".git", ".hg", ".svn", "build", "_build", "node_modules", ".venv", "venv", "__pycache__", "CMakeFiles"}
 
 _SOCKET_USE_RE = re.compile(
@@ -782,7 +818,7 @@ def strip_c_comments(text: str, blank_strings: bool = False) -> str:
     With ``blank_strings=True`` the *contents* of string/char literals are replaced
     by spaces too, so ``perror("epoll_create1")`` does not look like an epoll call.
     """
-    out: List[str] = []
+    out: list[str] = []
     i, n = 0, len(text)
     state = "code"  # code | line | block | str | chr
     while i < n:
@@ -829,7 +865,7 @@ def strip_hash_comments(text: str) -> str:
     return "\n".join(re.sub(r"(^|\s)#.*$", r"\1", ln) for ln in text.split("\n"))
 
 
-def _file_kind(path: Path) -> Optional[str]:
+def _file_kind(path: Path) -> str | None:
     if path.name in BUILD_NAMES or path.suffix.lower() in BUILD_EXTS:
         return "build"
     if path.suffix.lower() in SOURCE_EXTS:
@@ -837,7 +873,7 @@ def _file_kind(path: Path) -> Optional[str]:
     return None
 
 
-def _iter_project_files(repo_dir: Path) -> Iterable[Tuple[Path, str]]:
+def _iter_project_files(repo_dir: Path) -> Iterable[tuple[Path, str]]:
     for path in sorted(repo_dir.rglob("*")):
         if any(part in SKIP_DIRS for part in path.relative_to(repo_dir).parts[:-1]):
             continue
@@ -861,7 +897,7 @@ def _finding(rule: PortingRule, file: str, line: int, snippet: str) -> dict:
     }
 
 
-def audit_directory(repo_dir: Path) -> List[dict]:
+def audit_directory(repo_dir: Path) -> list[dict]:
     """Scan a C/C++ project for Linux-only APIs and QNX 7 -> 8 pitfalls.
 
     Returns findings with ``file:line`` citations.  Besides per-line pattern
@@ -869,10 +905,10 @@ def audit_directory(repo_dir: Path) -> List[dict]:
     ``-lsocket`` and slog2 use without ``-lslog2`` in any build file.
     """
     repo_dir = Path(repo_dir)
-    findings: List[dict] = []
-    build_texts: Dict[str, str] = {}
-    socket_use: Optional[Tuple[str, int, str]] = None
-    slog2_use: Optional[Tuple[str, int, str]] = None
+    findings: list[dict] = []
+    build_texts: dict[str, str] = {}
+    socket_use: tuple[str, int, str] | None = None
+    slog2_use: tuple[str, int, str] | None = None
 
     for path, kind in _iter_project_files(repo_dir):
         try:
@@ -925,9 +961,9 @@ def audit_directory(repo_dir: Path) -> List[dict]:
     return findings
 
 
-def summarize_findings(findings: List[dict]) -> dict:
-    by_sev: Dict[str, int] = {}
-    by_rule: Dict[str, int] = {}
+def summarize_findings(findings: list[dict]) -> dict:
+    by_sev: dict[str, int] = {}
+    by_rule: dict[str, int] = {}
     for f in findings:
         by_sev[f["severity"]] = by_sev.get(f["severity"], 0) + 1
         by_rule[f["rule_id"]] = by_rule.get(f["rule_id"], 0) + 1

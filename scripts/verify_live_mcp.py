@@ -13,6 +13,7 @@ Usage:
 
 Exit codes: 0 all steps passed, 1 a step failed, 2 environment not ready (no SDP / no target).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _mcp_harness import REPO, McpHarness, StepFailed, banner  # noqa: E402
+from _mcp_harness import REPO, McpHarness, StepFailed, banner
 
 HELLO_DIR = REPO / "samples" / "hello_rt"
 LIVE_FIXTURES = REPO / "tests" / "fixtures" / "live"
@@ -34,8 +35,12 @@ def save_raw_fixtures(trace_txt: str | None) -> None:
 
     cfg = load_config()
     LIVE_FIXTURES.mkdir(parents=True, exist_ok=True)
-    for name, cmd in {"uname.txt": "uname -a", "pidin.txt": "pidin -F '%a %b %N %p %J %B'",
-                      "slog2info.txt": "slog2info | tail -n 200", "ifconfig.txt": "ifconfig"}.items():
+    for name, cmd in {
+        "uname.txt": "uname -a",
+        "pidin.txt": "pidin -F '%a %b %N %p %J %B'",
+        "slog2info.txt": "slog2info | tail -n 200",
+        "ifconfig.txt": "ifconfig",
+    }.items():
         res = ssh_exec(cfg, cmd, timeout_s=30)
         if res["ok"]:
             (LIVE_FIXTURES / name).write_text(res["stdout"])
@@ -50,22 +55,31 @@ async def main(args: argparse.Namespace) -> int:
             banner("0. MCP surface")
             surface = await h.list_surface()
             h.check("10 tools registered", len(surface["tools"]) == 10, ", ".join(surface["tools"]))
-            h.check("resources + prompt", "qnx://toolchain/x86_64" in surface["resources"]
-                    and "port_linux_project_to_qnx" in surface["prompts"])
+            h.check(
+                "resources + prompt",
+                "qnx://toolchain/x86_64" in surface["resources"] and "port_linux_project_to_qnx" in surface["prompts"],
+            )
 
             banner("1. qnx_env_check")
             env = await h.call("qnx_env_check")
             s = env["summary"]
             if not (s["host_sdp_ok"] and s["target_ok"]):
-                h.check("host SDP 8.0 toolchain", s["host_sdp_ok"], env["host_toolchain"].get("stderr", "")[:200], soft=True)
+                h.check(
+                    "host SDP 8.0 toolchain", s["host_sdp_ok"], env["host_toolchain"].get("stderr", "")[:200], soft=True
+                )
                 h.check("target reachable over SSH", s["target_ok"], env["target"]["stderr"][:200], soft=True)
-                print("\nEnvironment not ready: install QNX SDP 8.0 and boot the QNX 8.0 QEMU VM "
-                      "(scripts/bootstrap_qnx_qemu.sh), then re-run.")
+                print(
+                    "\nEnvironment not ready: install QNX SDP 8.0 and boot the QNX 8.0 QEMU VM "
+                    "(scripts/bootstrap_qnx_qemu.sh), then re-run."
+                )
                 h.save("-not-ready")
                 return 2
             h.check("host SDP 8.0 toolchain", True, env["host_toolchain"]["tools"].get("qcc") or "")
-            h.check("qcc offers gcc_ntox86_64", "gcc_ntox86_64" in env["host_toolchain"]["qcc_targets"],
-                    ", ".join(env["host_toolchain"]["qcc_targets"]))
+            h.check(
+                "qcc offers gcc_ntox86_64",
+                "gcc_ntox86_64" in env["host_toolchain"]["qcc_targets"],
+                ", ".join(env["host_toolchain"]["qcc_targets"]),
+            )
             h.check("target is QNX 8.0", s["target_is_qnx8"], env["target"]["uname"]["raw"])
 
             banner("2. qnx_qemu_status")
@@ -73,8 +87,12 @@ async def main(args: argparse.Namespace) -> int:
             h.check("SSH reachable", st["ssh_reachable"])
             h.check("uname reports QNX 8.x", st["uname"]["is_qnx8"], st["uname"]["release"])
             h.check("io-sock running", st["io_sock_running"], str(st.get("io_sock_process")), soft=True)
-            h.check("non-loopback interface up", st["network_up"],
-                    ", ".join(f"{i['name']}={[a['addr'] for a in i['inet']]}" for i in st["interfaces"]), soft=True)
+            h.check(
+                "non-loopback interface up",
+                st["network_up"],
+                ", ".join(f"{i['name']}={[a['addr'] for a in i['inet']]}" for i in st["interfaces"]),
+                soft=True,
+            )
             h.check("/data filesystem visible", bool(st["data_filesystem"]), str(st["data_filesystem"][:1]), soft=True)
 
             banner("3. qnx_compile samples/hello_rt")
@@ -87,35 +105,56 @@ async def main(args: argparse.Namespace) -> int:
             banner("4. qnx_deploy_and_run hello_rt")
             run = await h.call("qnx_deploy_and_run", {"local_binary": binary})
             h.check("exit code 0", run.get("returncode") == 0, run.get("stderr", "")[:300])
-            h.check("pulse round-trip printed", "QNX 8.0 smoke OK" in run["stdout"]
-                    and "pulse_val=0x2026" in run["stdout"], run["stdout"].strip())
+            h.check(
+                "pulse round-trip printed",
+                "QNX 8.0 smoke OK" in run["stdout"] and "pulse_val=0x2026" in run["stdout"],
+                run["stdout"].strip(),
+            )
 
             banner("5. qnx_inspect_pidin")
             pid = await h.call("qnx_inspect_pidin", {"process_filter": "procnto"})
             h.check("procnto threads parsed", pid["ok"] and pid["count"] > 0, str(pid.get("summary")))
             allp = await h.call("qnx_inspect_pidin")
-            h.check("full thread table parsed", allp["count"] > 10,
-                    f"{allp['summary']['process_count']} processes / {allp['count']} threads")
+            h.check(
+                "full thread table parsed",
+                allp["count"] > 10,
+                f"{allp['summary']['process_count']} processes / {allp['count']} threads",
+            )
 
             banner("6. qnx_read_slog2")
             log = await h.call("qnx_read_slog2", {"contains": "hello_rt pulse verified", "tail": 5})
-            h.check("hello_rt slog2 entry found", log["count"] >= 1,
-                    (log["entries"][-1].get("message") or log["entries"][-1].get("raw")) if log["entries"] else "none")
+            h.check(
+                "hello_rt slog2 entry found",
+                log["count"] >= 1,
+                (log["entries"][-1].get("message") or log["entries"][-1].get("raw")) if log["entries"] else "none",
+            )
             if log["entries"]:
-                h.check("slog2 entry structurally parsed", log["entries"][-1]["parsed"], str(log["entries"][-1]), soft=True)
+                h.check(
+                    "slog2 entry structurally parsed", log["entries"][-1]["parsed"], str(log["entries"][-1]), soft=True
+                )
 
             banner("7. qnx_capture_trace")
             remote_bin = run["remote_binary"]
             tr = await h.call("qnx_capture_trace", {"command": remote_bin, "duration_s": 2})
             h.check("trace captured + decoded", tr["ok"], tr.get("error", tr.get("decoder", "")))
             summ = tr["summary"]
-            h.check("kernel events parsed", summ["event_count"] > 0,
-                    f"{summ['event_count']} events, classes={list(summ['event_classes'])[:6]}")
-            h.check("trace header says QNX 8.x", str(summ["header"].get("sys_release", "")).startswith("8."),
-                    str(summ["header"]), soft=True)
+            h.check(
+                "kernel events parsed",
+                summ["event_count"] > 0,
+                f"{summ['event_count']} events, classes={list(summ['event_classes'])[:6]}",
+            )
+            h.check(
+                "trace header says QNX 8.x",
+                str(summ["header"].get("sys_release", "")).startswith("8."),
+                str(summ["header"]),
+                soft=True,
+            )
             h.check("hello_rt visible in trace", bool(summ["focus_pids"]), str(summ["focus_pids"]), soft=True)
-            h.check("structural advisories returned", bool(summ["advisories"]),
-                    ", ".join(a["code"] for a in summ["advisories"]))
+            h.check(
+                "structural advisories returned",
+                bool(summ["advisories"]),
+                ", ".join(a["code"] for a in summ["advisories"]),
+            )
 
             if args.save_fixtures:
                 txt = Path(tr["local_traceprinter_output"]).read_text() if tr.get("local_traceprinter_output") else None
@@ -127,7 +166,10 @@ async def main(args: argparse.Namespace) -> int:
         h.save()
     fails = [r for r in h.results if r["status"] == "FAIL"]
     warns = [r for r in h.results if r["status"] == "WARN"]
-    print(f"\nlive verification: {len(h.results) - len(fails) - len(warns)} passed, {len(warns)} warnings, {len(fails)} failed")
+    print(
+        f"\nlive verification: {len(h.results) - len(fails) - len(warns)} passed, "
+        f"{len(warns)} warnings, {len(fails)} failed"
+    )
     return 1 if fails else 0
 
 

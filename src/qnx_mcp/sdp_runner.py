@@ -1,4 +1,5 @@
 """Host-side QNX SDP 8.0 environment runner and compiler/linker diagnostic parser."""
+
 from __future__ import annotations
 
 import logging
@@ -8,7 +9,6 @@ import shlex
 import subprocess
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import List, Optional
 
 from .config import QnxMcpConfig
 from .porting_kb import PORTING_RULES, match_diagnostics
@@ -22,7 +22,8 @@ DIAG_RE = re.compile(
 # GNU ld:  foo.c:(.text.startup+0x3a): undefined reference to `socket'
 #          /usr/bin/ld: foo.o: in function `main': ... (context line, ignored)
 UNDEF_RE = re.compile(
-    r"^(?P<file>[^:\n]*?):(?:(?P<line>\d+)|\((?P<section>[^)]*)\)):\s+undefined reference to [`'\"](?P<sym>[^'`\"]+)['`\"]",
+    r"^(?P<file>[^:\n]*?):(?:(?P<line>\d+)|\((?P<section>[^)]*)\)):\s+"
+    r"undefined reference to [`'\"](?P<sym>[^'`\"]+)['`\"]",
     re.MULTILINE,
 )
 CANNOT_FIND_RE = re.compile(r"^(?P<prefix>.*?)cannot find -l(?P<lib>[\w+.-]+)", re.MULTILINE)
@@ -36,10 +37,10 @@ class CompilerDiagnostic:
     col: int
     level: str
     message: str
-    rule_ids: List[str] = field(default_factory=list)
+    rule_ids: list[str] = field(default_factory=list)
 
 
-def _rules_for(text: str) -> List[str]:
+def _rules_for(text: str) -> list[str]:
     out = []
     for r in PORTING_RULES:
         pat = r.diag_pattern or r.source_pattern
@@ -48,9 +49,9 @@ def _rules_for(text: str) -> List[str]:
     return out
 
 
-def parse_qcc_diagnostics(output: str) -> List[dict]:
+def parse_qcc_diagnostics(output: str) -> list[dict]:
     """Parse qcc (gcc) compiler diagnostics and GNU ld link errors into structured records."""
-    items: List[dict] = []
+    items: list[dict] = []
     for m in DIAG_RE.finditer(output):
         msg = m.group("message").strip()
         items.append(
@@ -82,7 +83,11 @@ def parse_qcc_diagnostics(output: str) -> List[dict]:
     for m in CANNOT_FIND_RE.finditer(output):
         msg = f"cannot find -l{m.group('lib')}"
         items.append(
-            asdict(CompilerDiagnostic(file="ld", line=0, col=0, level="linker error", message=msg, rule_ids=_rules_for(msg)))
+            asdict(
+                CompilerDiagnostic(
+                    file="ld", line=0, col=0, level="linker error", message=msg, rule_ids=_rules_for(msg)
+                )
+            )
         )
     return items
 
@@ -100,9 +105,9 @@ def sdp_env_script(cfg: QnxMcpConfig) -> Path:
 def run_in_sdp_env(
     cfg: QnxMcpConfig,
     command: str,
-    cwd: Optional[Path] = None,
-    timeout_s: Optional[int] = None,
-    extra_env: Optional[dict] = None,
+    cwd: Path | None = None,
+    timeout_s: int | None = None,
+    extra_env: dict | None = None,
 ) -> dict:
     """Run ``command`` in bash after sourcing ``qnxsdp-env.sh``.
 
@@ -166,7 +171,9 @@ def host_tool_check(cfg: QnxMcpConfig) -> dict:
     """Locate the key SDP 8.0 host tools and report qcc's configured targets."""
     tools = ["qcc", "q++", "mkqnximage", "traceprinter", "x86_64-pc-nto-qnx8.0.0-gcc"]
     script = "; ".join(f'printf "%s=%s\\n" {shlex.quote(t)} "$(command -v {shlex.quote(t)})"' for t in tools)
-    script += '; printf "QNX_HOST=%s\\nQNX_TARGET=%s\\n" "$QNX_HOST" "$QNX_TARGET"; echo __QCC_V__; qcc -V 2>&1 | head -n 40'
+    script += (
+        '; printf "QNX_HOST=%s\\nQNX_TARGET=%s\\n" "$QNX_HOST" "$QNX_TARGET"; echo __QCC_V__; qcc -V 2>&1 | head -n 40'
+    )
     res = run_in_sdp_env(cfg, script, timeout_s=30)
     out = res.get("stdout", "")
     head, _, qcc_v = out.partition("__QCC_V__")

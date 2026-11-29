@@ -142,7 +142,7 @@ python3 -m venv .venv            # or: uv venv --seed .venv
 Verified output on the authoring host (no QNX needed: SSH and the SDP are mocked):
 
 ```
-105 passed
+118 passed
 ```
 
 Five of these run the parsers against **real** QNX 8.0 output shipped in `tests/fixtures/live/` (captured on the reference VM). Step 3.3's `--save-fixtures` replaces those files with captures from *your* VM.
@@ -398,13 +398,12 @@ Queries can be API names, headers, raw compiler or linker errors (`"cannot find 
 Each compiler and linker diagnostic is parsed (`file`, `line`, `col`, `level`, `message`) and tagged with `rule_ids`. The full matching rules are attached as `porting_hints`, so an agent can fix code without guessing. Real `diagnostics` from iterations 1 and 2:
 
 ```json
-[ { "file": "ring_server.c", "line": 12, "col": 10, "level": "fatal error",
-    "message": "sys/epoll.h: No such file or directory", "rule_ids": ["QNX8-EPOLL-002"] } ]
-
-[ { "file": "ring_server.c", "line": 0, "col": 0, "level": "linker error",
-    "message": "undefined reference to `recv'", "rule_ids": ["QNX8-SOCK-001"] },
-  { "file": "ring_server.c", "line": 0, "col": 0, "level": "linker error",
-    "message": "undefined reference to `slog2_register'", "rule_ids": ["QNX8-SLOG2-008"] } ]
+{ "iteration_1": [ { "file": "ring_server.c", "line": 12, "col": 10, "level": "fatal error",
+                     "message": "sys/epoll.h: No such file or directory", "rule_ids": ["QNX8-EPOLL-002"] } ],
+  "iteration_2": [ { "file": "ring_server.c", "line": 0, "col": 0, "level": "linker error",
+                     "message": "undefined reference to `recv'", "rule_ids": ["QNX8-SOCK-001"] },
+                   { "file": "ring_server.c", "line": 0, "col": 0, "level": "linker error",
+                     "message": "undefined reference to `slog2_register'", "rule_ids": ["QNX8-SLOG2-008"] } ] }
 ```
 
 **Source patch** (excerpts of `samples/linux_port_demo_ported/ring_server.c`):
@@ -581,6 +580,7 @@ The generated file sets `CMAKE_SYSTEM_NAME QNX` and uses `qcc`/`q++` with `CMAKE
 | `scp: … sftp-server: not found` | Image lacks sftp-server (newer scp uses SFTP) | Handled automatically: upload falls back to `ssh 'cat > file'` (`upload_method: "ssh-cat"`) |
 | `stage: elf_check` / "is a Linux ELF" | Built with host `gcc` | Rebuild with `qcc -Vgcc_ntox86_64`; check `CC :=` (not `?=`) in the Makefile |
 | `architecture mismatch: binary is aarch64, target is x86_64` | Wrong variant or `QNX_ARCH` | Match `QNX_ARCH` to the target; for QEMU x86_64 use `gcc_ntox86_64` |
+| qcc: `You don't have a valid license for this product` | qcc reads the activated license from `$HOME/.qnx/license`; a different `HOME` (sudo, CI, containers, test sandboxes) hides it | Run as the user who activated it, or copy `~/.qnx/license/` into that `HOME` |
 | `undefined reference to 'socket'` | io-sock symbols are in libsocket | `-lsocket` (`QNX8-SOCK-001`) |
 | `undefined reference to 'slog2_register'` | | `-lslog2` (`QNX8-SLOG2-008`) |
 | `cannot find -lrt` | glibc-split library | Remove `-lrt`/`-ldl`; these functions are in QNX libc (`QNX8-LIBS-032`) |

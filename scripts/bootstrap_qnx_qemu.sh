@@ -46,7 +46,7 @@ if [[ ! -f "$QNX_SDP_DIR/qnxsdp-env.sh" ]]; then
   echo "ERROR: $QNX_SDP_DIR/qnxsdp-env.sh not found. Install SDP 8.0 first (codelab/CODELAB.md, Step 1.2)."
   exit 1
 fi
-# shellcheck disable=SC1090
+# shellcheck source=/dev/null
 source "$QNX_SDP_DIR/qnxsdp-env.sh" >/dev/null
 for cmd in qcc mkqnximage qemu-system-x86_64 ssh-keygen; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "ERROR: '$cmd' not in PATH (apt-get install -y qemu-system-x86 openssh-client)"; exit 1; }

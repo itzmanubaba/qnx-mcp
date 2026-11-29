@@ -3,6 +3,7 @@
 stdout is reserved for MCP JSON-RPC (stdio transport). Everything diagnostic goes
 to stderr through :mod:`logging`; subprocess output is always captured.
 """
+
 from __future__ import annotations
 
 import logging
@@ -12,7 +13,7 @@ import shlex
 import sys
 import time
 from pathlib import Path
-from typing import Annotated, Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
@@ -34,6 +35,7 @@ from .porting_kb import (
 )
 from .sdp_runner import host_tool_check, run_in_sdp_env
 from .target_ssh import (
+    SLOG2_SEVERITIES,
     deploy_and_run_binary,
     parse_df_output,
     parse_ifconfig_output,
@@ -44,7 +46,6 @@ from .target_ssh import (
     ssh_download,
     ssh_exec,
     summarize_threads,
-    SLOG2_SEVERITIES,
 )
 from .toolchain import generate_cmake_toolchain, write_cmake_toolchain
 from .trace_parser import LICENSE_NOTE, summarize_traceprinter_text
@@ -80,7 +81,7 @@ def _existing_dir(p: str) -> Path:
     return path
 
 
-def _find_elf_artifacts(root: Path, since: float, arch: str, limit: int = 20) -> List[dict]:
+def _find_elf_artifacts(root: Path, since: float, arch: str, limit: int = 20) -> list[dict]:
     out = []
     for f in sorted(root.rglob("*")):
         if len(out) >= limit:
@@ -95,8 +96,16 @@ def _find_elf_artifacts(root: Path, since: float, arch: str, limit: int = 20) ->
             continue
         v = verify_qnx_binary(f, arch)
         elf = v.get("elf") or {}
-        out.append({"path": str(f), "qnx_elf": v["ok"], "machine": elf.get("machine"), "type": elf.get("type"),
-                    "interpreter": elf.get("interpreter"), "note": v.get("warning") or v.get("reason")})
+        out.append(
+            {
+                "path": str(f),
+                "qnx_elf": v["ok"],
+                "machine": elf.get("machine"),
+                "type": elf.get("type"),
+                "interpreter": elf.get("interpreter"),
+                "note": v.get("warning") or v.get("reason"),
+            }
+        )
     return out
 
 
@@ -104,13 +113,11 @@ def _find_elf_artifacts(root: Path, since: float, arch: str, limit: int = 20) ->
 
 
 @mcp.tool()
-def qnx_env_check() -> Dict[str, Any]:
+def qnx_env_check() -> dict[str, Any]:
     """Verify the QNX SDP 8.0 host toolchain (QNX_HOST, QNX_TARGET, qcc, mkqnximage, traceprinter)
     and live SSH reachability + `uname -a` of the QNX OS 8.0 target."""
     host = host_tool_check(CFG)
     target = ssh_exec(CFG, "uname -a; echo __QNXMCP_WORKDIR__; ls -ld " + shlex.quote(CFG.remote_workdir) + " 2>&1")
-    # Reachability = the remote shell ran (marker printed). Do NOT use the exit status: it is that of
-    # the trailing `ls -ld`, which fails on a fresh target where the workdir does not exist yet.
     head, sep, tail = target["stdout"].partition("__QNXMCP_WORKDIR__")
     reachable = bool(sep) and target.get("returncode") != 255
     uname = parse_uname(head) if reachable else None
@@ -139,10 +146,10 @@ def qnx_env_check() -> Dict[str, Any]:
 def qnx_compile(
     project_dir: Annotated[str, Field(min_length=1, description="Directory containing the Makefile/CMakeLists.txt")],
     build_cmd: Annotated[str, Field(min_length=1, max_length=2000, description="Shell build command")] = "make",
-    arch: Annotated[Optional[Arch], Field(description="Exported as ARCH for the build (default: QNX_ARCH)")] = None,
+    arch: Annotated[Arch | None, Field(description="Exported as ARCH for the build (default: QNX_ARCH)")] = None,
     clean_first: bool = False,
     timeout_s: Annotated[int, Field(ge=5, le=1800)] = 300,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Cross-compile with QNX SDP 8.0 (qcc/q++/make/cmake run inside qnxsdp-env.sh). Returns structured
     compiler + linker diagnostics, each tagged with QNX 8.0 porting rule IDs, plus porting_hints and the ELF
     artifacts produced (ready for qnx_deploy_and_run)."""
@@ -168,7 +175,7 @@ def qnx_generate_cmake_toolchain(
     output_path: Annotated[str, Field(min_length=1, description="Target .cmake file or existing directory")],
     arch: Arch = "x86_64",
     overwrite: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Write a QNX SDP 8.0 CMake toolchain file for x86_64 (gcc_ntox86_64) or aarch64le (gcc_ntoaarch64le)."""
     return write_cmake_toolchain(Path(output_path), arch=arch, overwrite=overwrite)
 
@@ -177,7 +184,7 @@ def qnx_generate_cmake_toolchain(
 def qnx_port_audit(
     repo_dir: Annotated[str, Field(min_length=1, description="Root of the C/C++ project to scan")],
     max_findings: Annotated[int, Field(ge=1, le=5000)] = 500,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Statically scan a C/C++/CMake/Makefile project for Linux-only APIs and QNX 7->8 pitfalls (epoll, eventfd,
     cpu affinity, APS, TCP_CORK, missing -lsocket, ...). Each finding has file:line and the QNX 8.0 fix."""
     root = _existing_dir(repo_dir)
@@ -194,9 +201,9 @@ def qnx_port_audit(
 @mcp.tool()
 def qnx_lookup_porting_rule(
     query: Annotated[str, Field(min_length=1, max_length=500, description="API, header, error text or rule ID")],
-    category: Optional[Category] = None,
+    category: Category | None = None,
     limit: Annotated[int, Field(ge=1, le=50)] = 5,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Search the QNX OS 8.0 porting knowledge base (headers, io-sock, scheduling, IPC, signals, build flags)."""
     matches = lookup_rules(query, limit=limit, category=category)
     return {"query": query, "rule_count": len(PORTING_RULES), "match_count": len(matches), "matches": matches}
@@ -205,10 +212,10 @@ def qnx_lookup_porting_rule(
 @mcp.tool()
 def qnx_deploy_and_run(
     local_binary: Annotated[str, Field(min_length=1, description="Path to a qcc-built QNX ELF on the host")],
-    args: Annotated[Optional[List[str]], Field(max_length=64)] = None,
+    args: Annotated[list[str] | None, Field(max_length=64)] = None,
     timeout_s: Annotated[int, Field(ge=1, le=300)] = 15,
     background: Annotated[bool, Field(description="Start detached and return its PID (observe with pidin)")] = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Verify the binary is a QNX ELF for the target CPU, copy it to the QNX 8.0 target's remote workdir,
     chmod +x, run it with quoted args, and return stdout/stderr/exit code (or PID when background=true)."""
     return deploy_and_run_binary(CFG, Path(local_binary), args=args or [], timeout_s=timeout_s, background=background)
@@ -217,8 +224,8 @@ def qnx_deploy_and_run(
 @mcp.tool()
 def qnx_inspect_pidin(
     process_filter: Annotated[str, Field(max_length=200, description="Case-insensitive substring of the name")] = "",
-    pid: Annotated[Optional[int], Field(ge=1)] = None,
-) -> Dict[str, Any]:
+    pid: Annotated[int | None, Field(ge=1)] = None,
+) -> dict[str, Any]:
     """Run `pidin` on the QNX 8.0 target and return threads as JSON (pid, tid, name, priority, policy, state,
     blocked_on) plus a state histogram."""
     res = ssh_exec(CFG, "pidin -F '%a %b %N %p %J %B'")
@@ -237,9 +244,9 @@ def qnx_inspect_pidin(
 def qnx_read_slog2(
     tail: Annotated[int, Field(ge=1, le=2000)] = 50,
     buffer_filter: Annotated[str, Field(max_length=200, description="Substring of buffer set or buffer name")] = "",
-    min_severity: Optional[Severity] = None,
+    min_severity: Severity | None = None,
     contains: Annotated[str, Field(max_length=200, description="Substring the message must contain")] = "",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Read `slog2info` on the QNX 8.0 target and return structured entries
     (timestamp, buffer_set, pid, buffer, severity, code, message)."""
     window = tail if not (buffer_filter or min_severity or contains) else min(20000, tail * 50)
@@ -249,7 +256,9 @@ def qnx_read_slog2(
     entries = parse_slog2info_output(res["stdout"])
     if buffer_filter:
         bf = buffer_filter.lower()
-        entries = [e for e in entries if e.get("parsed") and (bf in e["buffer_set"].lower() or bf in e["buffer"].lower())]
+        entries = [
+            e for e in entries if e.get("parsed") and (bf in e["buffer_set"].lower() or bf in e["buffer"].lower())
+        ]
     if min_severity:
         lvl = SLOG2_SEVERITIES.index(min_severity)
         entries = [e for e in entries if e.get("severity_level") is not None and e["severity_level"] <= lvl]
@@ -285,7 +294,7 @@ ls -l "$K"
 """
 
 
-def _program_name(command: str) -> Optional[str]:
+def _program_name(command: str) -> str | None:
     try:
         toks = shlex.split(command)
     except ValueError:
@@ -295,10 +304,14 @@ def _program_name(command: str) -> Optional[str]:
 
 @mcp.tool()
 def qnx_capture_trace(
-    command: Annotated[str, Field(min_length=1, max_length=4096, description="Shell command to run on the target while tracing")],
+    command: Annotated[
+        str, Field(min_length=1, max_length=4096, description="Shell command to run on the target while tracing")
+    ],
     duration_s: Annotated[int, Field(ge=1, le=30)] = 2,
-    focus: Annotated[str, Field(max_length=200, description="Process-name substring to highlight (default: command's program)")] = "",
-) -> Dict[str, Any]:
+    focus: Annotated[
+        str, Field(max_length=200, description="Process-name substring to highlight (default: command's program)")
+    ] = "",
+) -> dict[str, Any]:
     """Run `command` on the QNX 8.0 target under `tracelogger`, pull the .kev to the host, decode it with
     `traceprinter`, and return a STRUCTURAL scheduling summary: thread-state transition counts, IPC message/pulse
     counts, mutex/condvar blocking and priority-inheritance advisories. No timing/benchmark figures are reported."""
@@ -308,7 +321,7 @@ def qnx_capture_trace(
     run = ssh_exec(CFG, _trace_script(CFG.remote_workdir, command, duration_s), timeout_s=duration_s + 60)
     sections = split_sections(run.get("stdout", ""))
     rc_m = re.search(r"__QNXMCP_CMDRC__=(\d+)", run.get("stdout", ""))
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         "command": command,
         "duration_s": duration_s,
         "command_exit_code": int(rc_m.group(1)) if rc_m else None,
@@ -318,8 +331,12 @@ def qnx_capture_trace(
         "license_note": LICENSE_NOTE,
     }
     if "tracelogger_not_found" in run.get("stdout", ""):
-        return {**result, "ok": False, "error": "tracelogger is not installed in the target image (add it to the "
-                                                "mkqnximage build or copy it from $QNX_TARGET/x86_64/usr/sbin)"}
+        return {
+            **result,
+            "ok": False,
+            "error": "tracelogger is not installed in the target image (add it to the "
+            "mkqnximage build or copy it from $QNX_TARGET/x86_64/usr/sbin)",
+        }
     if not run["ok"] and not sections.get("KEV"):
         return {**result, "ok": False, "error": run.get("stderr") or "trace capture failed"}
 
@@ -334,16 +351,20 @@ def qnx_capture_trace(
     result["kev_bytes"] = dl["bytes"]
 
     local_txt = local_kev.with_suffix(".txt")
-    tp = run_in_sdp_env(CFG, f"traceprinter -f {shlex.quote(str(local_kev))} > {shlex.quote(str(local_txt))}",
-                        timeout_s=120)
+    tp = run_in_sdp_env(
+        CFG, f"traceprinter -f {shlex.quote(str(local_kev))} > {shlex.quote(str(local_txt))}", timeout_s=120
+    )
     if tp["ok"] and local_txt.exists():
         text = local_txt.read_text(errors="replace")
         result["decoder"] = "host traceprinter (QNX SDP 8.0)"
     else:  # fall back to traceprinter inside the target image
         remote = ssh_exec(CFG, f"traceprinter -f {shlex.quote(remote_kev)}", timeout_s=120)
         if not remote["ok"]:
-            return {**result, "ok": False,
-                    "error": "traceprinter failed on host and target: " + (tp["stderr"] or remote["stderr"])[:1000]}
+            return {
+                **result,
+                "ok": False,
+                "error": "traceprinter failed on host and target: " + (tp["stderr"] or remote["stderr"])[:1000],
+            }
         text = remote["stdout"]
         local_txt.write_text(text)
         result["decoder"] = "target traceprinter"
@@ -353,7 +374,7 @@ def qnx_capture_trace(
     return result
 
 
-def _qemu_processes(port: int) -> List[dict]:
+def _qemu_processes(port: int) -> list[dict]:
     procs = []
     for d in Path("/proc").iterdir():
         if not d.name.isdigit():
@@ -370,13 +391,20 @@ def _qemu_processes(port: int) -> List[dict]:
             cwd = os.readlink(d / "cwd")
         except OSError:
             cwd = None
-        procs.append({"pid": int(d.name), "ssh_forward_ports": fwd, "serves_configured_port": port in fwd,
-                      "cwd": cwd, "cmdline": cmd[:400]})
+        procs.append(
+            {
+                "pid": int(d.name),
+                "ssh_forward_ports": fwd,
+                "serves_configured_port": port in fwd,
+                "cwd": cwd,
+                "cmdline": cmd[:400],
+            }
+        )
     return procs
 
 
 @mcp.tool()
-def qnx_qemu_status() -> Dict[str, Any]:
+def qnx_qemu_status() -> dict[str, Any]:
     """Health of the QNX 8.0 QEMU target: host QEMU processes and SSH port forwards, SSH reachability,
     `uname -a`, /data free space, `ifconfig` io-sock interfaces and whether io-sock is running."""
     qemu = _qemu_processes(CFG.target_port)
@@ -387,7 +415,7 @@ def qnx_qemu_status() -> Dict[str, Any]:
         "echo __QNXMCP_IOSOCK__; pidin -F '%a %N' 2>/dev/null | grep -i io-sock | head -n 3"
     )
     res = ssh_exec(CFG, probe, timeout_s=20)
-    out: Dict[str, Any] = {
+    out: dict[str, Any] = {
         "endpoint": CFG.endpoint,
         "host_qemu_processes": qemu,
         "vm_dir": str(CFG.vm_dir) if CFG.vm_dir else None,
@@ -397,8 +425,8 @@ def qnx_qemu_status() -> Dict[str, Any]:
         out["ssh_error"] = res["stderr"][-1000:]
         out["hint"] = (
             "No QEMU process forwards this port; boot the VM (scripts/bootstrap_qnx_qemu.sh) "
-            if not any(p["serves_configured_port"] for p in qemu) else
-            "QEMU is running but SSH failed: check sshd in the guest and the authorized key."
+            if not any(p["serves_configured_port"] for p in qemu)
+            else "QEMU is running but SSH failed: check sshd in the guest and the authorized key."
         )
         return out
     sec = split_sections(res["stdout"])
@@ -435,7 +463,8 @@ def toolchain_aarch64le_resource() -> str:
     return generate_cmake_toolchain("aarch64le")
 
 
-PORT_PROMPT = """You are porting the Linux C/C++ project at `{project_dir}` to QNX OS 8.0 ({arch}) using the qnx-mcp tools.
+PORT_PROMPT = """You are porting the Linux C/C++ project at `{project_dir}` to QNX OS 8.0 ({arch})
+using the qnx-mcp tools.
 
 Follow this loop and do not skip verification:
 
