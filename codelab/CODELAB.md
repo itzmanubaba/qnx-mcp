@@ -29,7 +29,7 @@ You will learn:
 | Marker | Meaning |
 |---|---|
 | ✅ **Verified** | Command and output were run and captured on the authoring host (Linux, no QNX needed). Output is pasted verbatim. |
-| 🧪 **Live** | Needs QNX SDP 8.0 + the QEMU VM. Shown with the **exact response fields** the tool returns; values that depend on your machine (PIDs, addresses) are written as `<placeholders>`. `scripts/verify_live_mcp.py` captures *your* real responses to `docs/captures/`. |
+| 🧪 **Live** | Needs QNX SDP 8.0 + the QEMU VM. Responses are **real excerpts** from the reference run on 2026-11-29 (SDP 8.0 + patch set 8.0.6, x86_64 QEMU/TCG), taken from `docs/captures/verify_live_mcp.json` and `docs/captures/demo_port_loop.json`. Long fields are trimmed (`…`). PIDs, ports and timestamps will differ on your VM. `scripts/verify_live_mcp.py` captures *your* responses to `docs/captures/`. |
 
 > **License note.** QNX's non-commercial license does not allow publishing comparative OS performance benchmarks. Nothing in this codelab, and nothing `qnx-mcp` returns, is a benchmark: the trace tool reports *structure* only (thread states, IPC counts, contention advisories).
 
@@ -236,11 +236,15 @@ claude mcp list        # qnx-mcp should show as connected
 
 ```json
 {
-  "sdp_dir": "/home/you/qnx800",
-  "host_toolchain": { "ok": true, "tools": { "qcc": "<QNX_HOST>/usr/bin/qcc", "mkqnximage": "...", "traceprinter": "..." },
-                      "qcc_targets": ["gcc_ntoaarch64le", "gcc_ntox86_64", "..."] },
+  "sdp_dir": "/root/qnx800",
+  "host_toolchain": { "ok": true, "tools": { "qcc": "/root/qnx800/host/linux/x86_64/usr/bin/qcc",
+                      "mkqnximage": "/root/qnx800/host/common/bin/mkqnximage", "traceprinter": "…" },
+                      "qcc_targets": ["gcc_ntoaarch64le", "gcc_ntoaarch64le_cxx", "gcc_ntoaarch64le_gpp",
+                                      "gcc_ntox86_64", "gcc_ntox86_64_cxx", "gcc_ntox86_64_gpp"] },
   "target": { "endpoint": "root@127.0.0.1:2222", "reachable": true,
-              "uname": { "sysname": "QNX", "release": "8.0.0", "machine": "x86_64", "is_qnx8": true } },
+              "uname": { "raw": "QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64", "sysname": "QNX",
+                         "release": "8.0.0", "machine": "x86_64", "is_qnx8": true },
+              "remote_workdir": "/data/qnx-mcp", "remote_workdir_exists": false },
   "summary": { "host_sdp_ok": true, "target_ok": true, "target_is_qnx8": true, "ready": true }
 }
 ```
@@ -249,8 +253,8 @@ claude mcp list        # qnx-mcp should show as connected
 
 ```json
 { "ok": true, "returncode": 0, "diagnostics": [], "error_count": 0,
-  "artifacts": [ { "path": ".../samples/hello_rt/hello_rt", "qnx_elf": true, "machine": "x86_64",
-                   "interpreter": "/usr/lib/ldqnx-64.so.2" } ],
+  "artifacts": [ { "path": "/root/qnx-mcp/samples/hello_rt/hello_rt", "qnx_elf": true, "machine": "x86_64",
+                   "type": "DYN", "interpreter": "/usr/lib/ldqnx-64.so.2", "note": "QNX ELF for x86_64" } ],
   "next_step": "Deploy an artifact with qnx_deploy_and_run." }
 ```
 
@@ -258,19 +262,22 @@ claude mcp list        # qnx-mcp should show as connected
 
 ```json
 { "stage": "exec", "remote_binary": "/data/qnx-mcp/hello_rt", "upload_method": "scp",
+  "elf_check": { "ok": true, "reason": "QNX ELF for x86_64", "elf": { "machine": "x86_64",
+                 "interpreter": "/usr/lib/ldqnx-64.so.2", "note_owners": ["GNU", "QNX"], "is_qnx": true, "…": "…" } },
   "ok": true, "returncode": 0,
-  "stdout": "QNX 8.0 smoke OK: pid=<pid> pulse_code=7 pulse_val=0x2026\n" }
+  "stdout": "QNX 8.0 smoke OK: pid=958485 pulse_code=7 pulse_val=0x2026\n" }
 ```
 
 **`qnx_read_slog2(contains="hello_rt pulse verified")`** returns structured entries:
 
 ```json
-{ "ok": true, "count": 1, "entries": [ {
-    "timestamp": "<Mon DD HH:MM:SS.mmm>", "buffer_set": "qnx_mcp_hello", "pid": <pid>, "buffer": "smoke",
-    "severity": null, "code": 1, "message": "hello_rt pulse verified: code=7 value=0x2026", "parsed": true } ] }
+{ "ok": true, "count": 1, "parsed_count": 1, "entries": [ {
+    "timestamp": "Nov 29 19:03:03.988", "buffer_set": "qnx_mcp_hello", "pid": 958485, "buffer": "smoke",
+    "severity": null, "severity_level": null, "code": 1,
+    "message": "hello_rt pulse verified: code=7 value=0x2026", "parsed": true } ] }
 ```
 
-`severity` is filled in when your `slog2info` output includes it. Lines in a layout the parser doesn't recognize are returned as `{"raw": ..., "parsed": false}` rather than dropped.
+`severity` is `null` here because this `slog2info` layout doesn't print it. It's filled in when your `slog2info` output includes it. Lines in a layout the parser doesn't recognize are returned as `{"raw": ..., "parsed": false}` rather than dropped.
 
 ### 3.3 Verify everything at once, and capture your own evidence 🧪
 
@@ -279,6 +286,24 @@ QNX_SSH_PORT=2222 .venv/bin/python scripts/verify_live_mcp.py --save-fixtures
 ```
 
 This script launches the server over stdio **with the official MCP client SDK** (just as your agent does). It then calls `qnx_env_check` → `qnx_qemu_status` → `qnx_compile` → `qnx_deploy_and_run` → `qnx_inspect_pidin` → `qnx_read_slog2` → `qnx_capture_trace` and asserts QNX 8.0 facts at each step. It writes `docs/captures/verify_live_mcp.json` (every request and response) and, with `--save-fixtures`, raw target output into `tests/fixtures/live/`. Re-run `pytest` and the 5 live-fixture tests now run against your VM's real output.
+
+Real output from the reference run (trimmed):
+
+```
+=== 1. qnx_env_check ===
+  [PASS] host SDP 8.0 toolchain - /root/qnx800/host/linux/x86_64/usr/bin/qcc
+  [PASS] target is QNX 8.0 - QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+=== 2. qnx_qemu_status ===
+  [PASS] io-sock running - ['163853 io-sock']
+  [PASS] non-loopback interface up - lo0=['127.0.0.1'], vtnet0=['10.0.2.15']
+=== 4. qnx_deploy_and_run hello_rt ===
+  [PASS] pulse round-trip printed - QNX 8.0 smoke OK: pid=958485 pulse_code=7 pulse_val=0x2026
+=== 7. qnx_capture_trace ===
+  [PASS] kernel events parsed - 24952 events, classes=['THREAD', 'KER_CALL', 'KER_EXIT', 'COMM', 'SYSTEM', 'INTERRUPT']
+  [PASS] structural advisories returned - MUTEX_CONTENTION, PRIORITY_INHERITANCE_BOOST, SCHEDULING_CHANGES
+raw fixtures saved to tests/fixtures/live
+live verification: 23 passed, 0 warnings, 0 failed
+```
 
 Exit codes are 0 (all passed), 1 (a step failed, with the failing assertion printed), or 2 (environment not ready). On a host without the SDP or VM, it stops at step 1 with a diagnosis:
 
@@ -367,10 +392,20 @@ Queries can be API names, headers, raw compiler or linker errors (`"cannot find 
 | Iteration | Code state | `qnx_compile` result | Rule IDs on the diagnostics |
 |---|---|---|---|
 | 1 | original | `fatal error: sys/epoll.h: No such file or directory` | `QNX8-EPOLL-002` |
-| 2 | source ported, Linux Makefile | link fails: `undefined reference to 'socket'`, `'slog2_register'` | `QNX8-SOCK-001`, `QNX8-SLOG2-008` |
+| 2 | source ported, Linux Makefile | link fails: `undefined reference to 'recv'`, `'slog2_register'`, `'slog2f'` | `QNX8-SOCK-001`, `QNX8-SLOG2-008` |
 | 3 | source + Makefile ported | `ok: true`, `artifacts[0].qnx_elf: true` | none |
 
-Each compiler and linker diagnostic is parsed (`file`, `line`, `col`, `level`, `message`) and tagged with `rule_ids`. The full matching rules are attached as `porting_hints`, so an agent can fix code without guessing.
+Each compiler and linker diagnostic is parsed (`file`, `line`, `col`, `level`, `message`) and tagged with `rule_ids`. The full matching rules are attached as `porting_hints`, so an agent can fix code without guessing. Real `diagnostics` from iterations 1 and 2:
+
+```json
+[ { "file": "ring_server.c", "line": 12, "col": 10, "level": "fatal error",
+    "message": "sys/epoll.h: No such file or directory", "rule_ids": ["QNX8-EPOLL-002"] } ]
+
+[ { "file": "ring_server.c", "line": 0, "col": 0, "level": "linker error",
+    "message": "undefined reference to `recv'", "rule_ids": ["QNX8-SOCK-001"] },
+  { "file": "ring_server.c", "line": 0, "col": 0, "level": "linker error",
+    "message": "undefined reference to `slog2_register'", "rule_ids": ["QNX8-SLOG2-008"] } ]
+```
 
 **Source patch** (excerpts of `samples/linux_port_demo_ported/ring_server.c`):
 
@@ -404,7 +439,7 @@ The receiver thread is created with `PTHREAD_EXPLICIT_SCHED`, `SCHED_RR`, priori
 +	$(CC) $(CFLAGS) $< -o $@ $(LDLIBS)
 ```
 
-After the patch, `qnx_port_audit` on the ported tree reports **0 findings** ✅ (real result from the offline demo).
+After the patch, `qnx_port_audit` on the ported tree reports **0 findings**, and `qnx_compile` returns `ok: true` with a QNX x86_64 ELF (iteration 3).
 
 > **Makefile gotcha we hit while building this codelab:** writing `CC ?= qcc ...` does **not** work. GNU make predefines `CC = cc`, so `?=` never assigns, and the "QNX" build silently uses the host compiler (which *has* `<sys/epoll.h>`). Use `CC := qcc -Vgcc_ntox86_64`.
 
@@ -412,20 +447,27 @@ After the patch, `qnx_port_audit` on the ported tree reports **0 findings** ✅ 
 
 ```text
 qnx_deploy_and_run(local_binary=<artifact>, args=["-n","5","-i","50"])
-  → returncode 0, stdout "ring_server on QNX: port=<port> runmask=0x1 sent=5 received=5 OK"
+  → returncode 0, stdout "ring_server on QNX: port=33670 runmask=0x1 sent=5 received=5 OK\n"
 
 qnx_deploy_and_run(local_binary=<artifact>, args=["-n","3","-i","200","-H","5000"], background=true)
-  → { "pid": <pid>, "output_file": "/data/qnx-mcp/ring_server.out" }
+  → { "ok": true, "stage": "spawn", "pid": 2158613, "output_file": "/data/qnx-mcp/ring_server.out" }
 
-qnx_inspect_pidin(pid=<pid>)
-  → threads[]: { "pid", "tid", "name", "priority": "15r", "priority_num": 15, "policy": "RR", "state", "blocked_on" }
+qnx_inspect_pidin(pid=2158613)
+  → { "ok": true, "count": 2, "summary": { "thread_count": 2, "process_count": 1,
+                                           "states": { "NANOSLEEP": 1, "SIGWAITINFO": 1 } },
+      "threads": [
+        { "pid": 2158613, "tid": 1, "name": "ring_server", "priority": "10r", "priority_num": 10,
+          "policy": "RR", "state": "NANOSLEEP",   "blocked_on": "" },
+        { "pid": 2158613, "tid": 2, "name": "ring_server", "priority": "15r", "priority_num": 15,
+          "policy": "RR", "state": "SIGWAITINFO", "blocked_on": "" } ] }
 
-qnx_read_slog2(buffer_filter="ring_server")
-  → entries[].message: "ring_server: started pid=<pid> port=<port> runmask=0x1 count=3", "... rx #1 'ring 0'", ...,
-                       "ring_server: done sent=3 received=3"
+qnx_read_slog2(buffer_filter="ring_server", tail=20)
+  → entries[].message: "ring_server: started pid=2158613 port=31432 runmask=0x1 count=3",
+                       "ring_server: rx #1 'ring 0'", "ring_server: rx #2 'ring 1'", "ring_server: rx #3 'ring 2'",
+                       "ring_server: holding 5000 ms for inspection", "ring_server: done sent=3 received=3"
 ```
 
-The datagrams travel through **io-sock** on the loopback interface, which is why the link needs `-lsocket`.
+The datagrams travel through **io-sock** on the loopback interface, which is why the link needs `-lsocket`. Thread 2 is the receiver, at the explicit `SCHED_RR` priority 15 the port sets (`15r`).
 
 ---
 
@@ -436,35 +478,48 @@ The datagrams travel through **io-sock** on the loopback interface, which is why
 `pidin -F '%a %b %N %p %J %B'` is parsed into rows and summarized:
 
 ```json
-{ "ok": true, "count": <n>, "summary": { "thread_count": <n>, "process_count": <m>,
-                                         "states": { "RECEIVE": <k>, "READY": <k>, "...": <k> } },
+{ "ok": true, "count": 15, "summary": { "thread_count": 15, "process_count": 1,
+                                        "states": { "RECEIVE": 7, "INTR": 4, "RUNNING": 2, "READY": 1, "NANOSLEEP": 1 } },
   "threads": [ { "pid": 1, "tid": 1, "name": "procnto-smp-instr", "priority": "0f", "priority_num": 0,
-                 "policy": "FIFO", "state": "READY", "blocked_on": "" } ] }
+                 "policy": "FIFO", "state": "RUNNING", "blocked_on": "" },
+               { "pid": 1, "tid": 2, "name": "procnto-smp-instr", "priority": "0f", "priority_num": 0,
+                 "policy": "FIFO", "state": "READY", "blocked_on": "" }, "…" ] }
 ```
 
-Policy letters map as `f`=FIFO, `r`=RR, `o`=OTHER, `s`=SPORADIC. Filter with `process_filter` (a name substring) or `pid`.
+That's `qnx_inspect_pidin(process_filter="procnto")` on the reference VM. Unfiltered, the same VM shows 21 processes and 114 threads. Policy letters map as `f`=FIFO, `r`=RR, `o`=OTHER, `s`=SPORADIC. Filter with `process_filter` (a name substring) or `pid`.
 
 ### 5.2 `qnx_capture_trace`
 
 ```text
-qnx_capture_trace(command="/data/qnx-mcp/ring_server -n 20 -i 10", duration_s=2)
+qnx_capture_trace(command="/data/qnx-mcp/hello_rt", duration_s=2)
 ```
 
 On the target, the tool starts `tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev`, runs your command, and waits for the logger to finish. It then pulls the `.kev` file to `~/.cache/qnx-mcp/traces/` (over `ssh cat`, so no sftp-server is needed) and decodes it with the **host** `traceprinter` from SDP 8.0. If the host has no `traceprinter`, it falls back to the copy in the target image. The result is a **structural** summary:
 
 ```json
-{ "ok": true, "decoder": "host traceprinter (QNX SDP 8.0)", "command_exit_code": 0,
+{ "ok": true, "decoder": "host traceprinter (QNX SDP 8.0)", "command_exit_code": 0, "kev_bytes": 954618,
   "summary": {
-    "header": { "sysname": "QNX", "sys_release": "8.0.0", "cpu_num": "<n>" },
-    "event_count": <n>, "event_classes": { "THREAD": <n>, "KER_CALL": <n>, "COMM": <n> },
-    "focus_pids": [<pid of ring_server>],
-    "thread_state_transitions": { "RUNNING": <n>, "READY": <n>, "RECEIVE": <n>, "MUTEX": <n> },
-    "threads": [ { "process": "/data/qnx-mcp/ring_server", "tid": 2, "thread_name": "ring_rx",
-                   "states": { "...": <n> }, "priorities_seen": [15], "focus": true } ],
-    "ipc": { "sends": <n>, "receives": <n>, "replies": <n>, "pulses": <n> },
-    "synchronization": { "mutex_block_transitions": <n>, "threads_blocked_on_mutex": [ ... ] },
-    "advisories": [ { "level": "info", "code": "NO_ISSUES", "message": "..." } ],
-    "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported ..." } }
+    "header": { "sysname": "QNX", "nodename": "qnxmcp", "sys_release": "8.0.0", "machine": "x86pc", "cpu_num": "2",
+                "tracelogger_args": "tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev" },
+    "event_count": 24952,
+    "event_classes": { "THREAD": 11279, "KER_CALL": 4216, "KER_EXIT": 4194, "COMM": 2628, "SYSTEM": 1850,
+                       "INTERRUPT": 461, "CONTROL": 184, "PROCESS": 140 },
+    "process_count": 26, "thread_count": 128, "focus_pids": [1146903],
+    "thread_state_transitions": { "RUNNING": 4384, "READY": 3572, "INTR": 1187, "RECEIVE": 1000, "REPLY": 749,
+                                  "MUTEX": 48, "…": "…" },
+    "threads": [ { "pid": 1146903, "tid": 1, "process": "data/qnx-mcp/hello_rt", "thread_name": "mcp_smoke_rt",
+                   "states": { "RUNNING": 104, "READY": 103, "REPLY": 70 }, "priorities_seen": [10, 20], "focus": true },
+                 "…" ],
+    "ipc": { "sends": 748, "receives": 942, "replies": 663, "pulses": 586, "message_kernel_calls": { "…": "…" } },
+    "synchronization": { "mutex_block_transitions": 48, "condvar_wait_transitions": 50,
+                         "threads_blocked_on_mutex": [ { "thread": "system/bin/io-sock tid 20 (pf purge)", "count": 29 }, "…" ] },
+    "advisories": [
+      { "level": "warning", "code": "MUTEX_CONTENTION", "rule_id": "QNX8-PIMUTEX-030",
+        "message": "48 transitions into the MUTEX-blocked state across 8 thread(s): system/bin/io-sock tid 20 (pf purge), … QNX mutexes are priority-inheriting by default; …" },
+      { "level": "info", "code": "PRIORITY_INHERITANCE_BOOST",
+        "message": "Threads changed priority while other threads were mutex-blocked, … data/qnx-mcp/hello_rt tid 1 (mcp_smoke_rt) ran at priorities [10, 20]." },
+      { "level": "info", "code": "SCHEDULING_CHANGES", "message": "The workload changed scheduling parameters … during the trace …" } ],
+    "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported (QNX non-commercial license: no comparative performance benchmarks)." } }
 ```
 
 | Advisory code | Fires when | What to do |
