@@ -1,6 +1,6 @@
 {
   "script": "demo_port_loop_offline",
-  "captured_at": "2026-11-29T17:55:14+0000",
+  "captured_at": "2026-12-01T20:50:39+0000",
   "results": [
     {
       "step": "flags <sys/epoll.h> / epoll_create1",
@@ -42,20 +42,21 @@
     {
       "tool": "qnx_port_audit",
       "arguments": {
-        "repo_dir": "/tmp/qnx-mcp-demo-etsfyefn/ring_server"
+        "repo_dir": "/tmp/qnx-mcp-demo-y8fy5thw/ring_server"
       },
       "is_error": false,
       "response": {
-        "repo_dir": "/tmp/qnx-mcp-demo-etsfyefn/ring_server",
-        "finding_count": 8,
+        "repo_dir": "/tmp/qnx-mcp-demo-y8fy5thw/ring_server",
+        "finding_count": 15,
         "summary": {
           "by_severity": {
             "info": 1,
-            "error": 7
+            "error": 14
           },
           "by_rule": {
             "QNX8-AFFINITY-004": 4,
-            "QNX8-EPOLL-002": 2,
+            "QNX8-EPOLL-002": 6,
+            "QNX8-PRCTL-018": 3,
             "QNX8-QNXSOURCE-031": 1,
             "QNX8-SOCK-001": 1
           }
@@ -63,7 +64,7 @@
         "findings": [
           {
             "file": "ring_server.c",
-            "line": 5,
+            "line": 15,
             "snippet": "#define _GNU_SOURCE",
             "rule_id": "QNX8-QNXSOURCE-031",
             "severity": "info",
@@ -73,7 +74,7 @@
           },
           {
             "file": "ring_server.c",
-            "line": 12,
+            "line": 24,
             "snippet": "#include <sys/epoll.h>",
             "rule_id": "QNX8-EPOLL-002",
             "severity": "error",
@@ -83,7 +84,17 @@
           },
           {
             "file": "ring_server.c",
-            "line": 17,
+            "line": 25,
+            "snippet": "#include <sys/prctl.h>",
+            "rule_id": "QNX8-PRCTL-018",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "prctl() is Linux-only (thread naming, death signals, capabilities)",
+            "qnx8_fix": "PR_SET_NAME -> pthread_setname_np(pthread_self(), name) (visible in pidin); capabilities -> procmgr_ability(); PR_SET_PDEATHSIG -> monitor the parent explicitly (e.g. a channel connection or pulse on exit)."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 44,
             "snippet": "cpu_set_t cpuset;",
             "rule_id": "QNX8-AFFINITY-004",
             "severity": "error",
@@ -93,7 +104,7 @@
           },
           {
             "file": "ring_server.c",
-            "line": 18,
+            "line": 45,
             "snippet": "CPU_ZERO(&cpuset);",
             "rule_id": "QNX8-AFFINITY-004",
             "severity": "error",
@@ -103,7 +114,7 @@
           },
           {
             "file": "ring_server.c",
-            "line": 19,
+            "line": 46,
             "snippet": "CPU_SET(0, &cpuset);",
             "rule_id": "QNX8-AFFINITY-004",
             "severity": "error",
@@ -113,8 +124,8 @@
           },
           {
             "file": "ring_server.c",
-            "line": 20,
-            "snippet": "sched_setaffinity(0, sizeof(cpuset), &cpuset);",
+            "line": 47,
+            "snippet": "if (sched_setaffinity(0, sizeof(cpuset), &cpuset) != 0) {",
             "rule_id": "QNX8-AFFINITY-004",
             "severity": "error",
             "category": "scheduling",
@@ -123,13 +134,73 @@
           },
           {
             "file": "ring_server.c",
-            "line": 28,
-            "snippet": "int ep = epoll_create1(0);",
+            "line": 61,
+            "snippet": "prctl(PR_SET_NAME, \"ring_rx\");",
+            "rule_id": "QNX8-PRCTL-018",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "prctl() is Linux-only (thread naming, death signals, capabilities)",
+            "qnx8_fix": "PR_SET_NAME -> pthread_setname_np(pthread_self(), name) (visible in pidin); capabilities -> procmgr_ability(); PR_SET_PDEATHSIG -> monitor the parent explicitly (e.g. a channel connection or pulse on exit)."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 64,
+            "snippet": "int ep = epoll_create1(EPOLL_CLOEXEC);",
             "rule_id": "QNX8-EPOLL-002",
             "severity": "error",
             "category": "event-loop",
             "title": "Linux epoll API is not available on QNX 8.0",
             "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 69,
+            "snippet": "struct epoll_event ev = {.events = EPOLLIN, .data.fd = g_sock};",
+            "rule_id": "QNX8-EPOLL-002",
+            "severity": "error",
+            "category": "event-loop",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 70,
+            "snippet": "epoll_ctl(ep, EPOLL_CTL_ADD, g_sock, &ev);",
+            "rule_id": "QNX8-EPOLL-002",
+            "severity": "error",
+            "category": "event-loop",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 72,
+            "snippet": "epoll_ctl(ep, EPOLL_CTL_ADD, g_stop_pipe[0], &ev);",
+            "rule_id": "QNX8-EPOLL-002",
+            "severity": "error",
+            "category": "event-loop",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 77,
+            "snippet": "int n = epoll_wait(ep, events, 2, 1000);",
+            "rule_id": "QNX8-EPOLL-002",
+            "severity": "error",
+            "category": "event-loop",
+            "title": "Linux epoll API is not available on QNX 8.0",
+            "qnx8_fix": "Replace epoll with POSIX poll() (or select()). For QNX-native designs use ionotify() with a SIGEV_PULSE event and a MsgReceive() loop on a channel."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 117,
+            "snippet": "prctl(PR_SET_NAME, \"ring_main\");",
+            "rule_id": "QNX8-PRCTL-018",
+            "severity": "error",
+            "category": "scheduling",
+            "title": "prctl() is Linux-only (thread naming, death signals, capabilities)",
+            "qnx8_fix": "PR_SET_NAME -> pthread_setname_np(pthread_self(), name) (visible in pidin); capabilities -> procmgr_ability(); PR_SET_PDEATHSIG -> monitor the parent explicitly (e.g. a channel connection or pulse on exit)."
           },
           {
             "file": "Makefile",
@@ -143,7 +214,7 @@
             "message": "sources call socket APIs but no build file links -lsocket",
             "evidence": {
               "file": "ring_server.c",
-              "line": 22,
+              "line": 119,
               "snippet": "int sock = socket(AF_INET, SOCK_DGRAM, 0);"
             }
           }
@@ -280,11 +351,11 @@
     {
       "tool": "qnx_port_audit",
       "arguments": {
-        "repo_dir": "/tmp/qnx-mcp-demo-etsfyefn/ring_server"
+        "repo_dir": "/tmp/qnx-mcp-demo-y8fy5thw/ring_server"
       },
       "is_error": false,
       "response": {
-        "repo_dir": "/tmp/qnx-mcp-demo-etsfyefn/ring_server",
+        "repo_dir": "/tmp/qnx-mcp-demo-y8fy5thw/ring_server",
         "finding_count": 0,
         "summary": {
           "by_severity": {},

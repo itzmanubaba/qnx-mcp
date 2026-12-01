@@ -106,3 +106,19 @@ def test_server_defaults_match_bootstrap_script():
     assert key and port, "bootstrap_qnx_qemu.sh no longer declares SSH_KEY/SSH_PORT defaults in the expected form"
     assert "~/" + key.group(1) == BOOTSTRAP_SSH_KEY
     assert int(port.group(1)) == DEFAULT_SSH_PORT
+
+
+@pytest.mark.skipif(shutil.which("gcc") is None, reason="host gcc not installed")
+def test_linux_demo_input_is_a_working_linux_program(tmp_path):
+    """The porting demo's input was once a stub that only printed a line, so a live agent port could never show
+    the datagrams, the SCHED_RR receiver or log lines that the ported sample and the demo video show."""
+    src = REPO / "samples" / "linux_port_demo" / "ring_server.c"
+    exe = tmp_path / "ring_server"
+    build = subprocess.run(
+        ["gcc", "-O2", "-Wall", "-Wextra", "-Werror", "-std=gnu11", str(src), "-o", str(exe)],
+        capture_output=True,
+        text=True,
+    )
+    assert build.returncode == 0, build.stderr
+    run = subprocess.run([str(exe), "-n", "5", "-i", "10"], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0 and "sent=5 received=5 OK" in run.stdout, run.stdout + run.stderr

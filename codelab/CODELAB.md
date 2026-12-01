@@ -315,7 +315,7 @@ Environment not ready: install QNX SDP 8.0 and boot the QNX 8.0 QEMU VM (scripts
 
 ## Step 4 — Port a Linux utility to QNX OS 8.0 (≈10 min)
 
-`samples/linux_port_demo/ring_server.c` is typical Linux code: `#define _GNU_SOURCE`, `<sys/epoll.h>`, `cpu_set_t` + `sched_setaffinity()`, and a Makefile without `-lsocket`.
+`samples/linux_port_demo/ring_server.c` is typical Linux code: a UDP echo ring whose receiver thread pins itself to CPU 0 with `cpu_set_t` + `sched_setaffinity()`, switches to `SCHED_RR` priority 15, waits with `epoll`, names itself with `prctl(PR_SET_NAME)` and logs to `syslog`. It also uses `#define _GNU_SOURCE` and a Makefile without `-lsocket`. On Linux it prints `sent=5 received=5 OK`, and a test checks that it still does.
 
 Run the whole loop as one repeatable script (it works on a scratch copy, so `samples/` is never modified):
 
@@ -332,10 +332,10 @@ Run the whole loop as one repeatable script (it works on a scratch copy, so `sam
 
 ```json
 {
-  "finding_count": 8,
+  "finding_count": 15,
   "summary": {
-    "by_severity": { "info": 1, "error": 7 },
-    "by_rule": { "QNX8-AFFINITY-004": 4, "QNX8-EPOLL-002": 2, "QNX8-QNXSOURCE-031": 1, "QNX8-SOCK-001": 1 }
+    "by_severity": { "info": 1, "error": 14 },
+    "by_rule": { "QNX8-AFFINITY-004": 4, "QNX8-EPOLL-002": 6, "QNX8-PRCTL-018": 3, "QNX8-QNXSOURCE-031": 1, "QNX8-SOCK-001": 1 }
   }
 }
 ```
@@ -343,13 +343,20 @@ Run the whole loop as one repeatable script (it works on a scratch copy, so `sam
 Real findings, from the `--offline` demo run:
 
 ```
-ring_server.c:5   QNX8-QNXSOURCE-031   #define _GNU_SOURCE
-ring_server.c:12  QNX8-EPOLL-002       #include <sys/epoll.h>
-ring_server.c:17  QNX8-AFFINITY-004    cpu_set_t cpuset;
-ring_server.c:18  QNX8-AFFINITY-004    CPU_ZERO(&cpuset);
-ring_server.c:19  QNX8-AFFINITY-004    CPU_SET(0, &cpuset);
-ring_server.c:20  QNX8-AFFINITY-004    sched_setaffinity(0, sizeof(cpuset), &cpuset);
-ring_server.c:28  QNX8-EPOLL-002       int ep = epoll_create1(0);
+ring_server.c:15  QNX8-QNXSOURCE-031   #define _GNU_SOURCE
+ring_server.c:24  QNX8-EPOLL-002       #include <sys/epoll.h>
+ring_server.c:25  QNX8-PRCTL-018       #include <sys/prctl.h>
+ring_server.c:44  QNX8-AFFINITY-004    cpu_set_t cpuset;
+ring_server.c:45  QNX8-AFFINITY-004    CPU_ZERO(&cpuset);
+ring_server.c:46  QNX8-AFFINITY-004    CPU_SET(0, &cpuset);
+ring_server.c:47  QNX8-AFFINITY-004    if (sched_setaffinity(0, sizeof(cpuset), &cpuset) != 0) {
+ring_server.c:61  QNX8-PRCTL-018       prctl(PR_SET_NAME, "ring_rx");
+ring_server.c:64  QNX8-EPOLL-002       int ep = epoll_create1(EPOLL_CLOEXEC);
+ring_server.c:69  QNX8-EPOLL-002       struct epoll_event ev = {.events = EPOLLIN, .data.fd = g_sock};
+ring_server.c:70  QNX8-EPOLL-002       epoll_ctl(ep, EPOLL_CTL_ADD, g_sock, &ev);
+ring_server.c:72  QNX8-EPOLL-002       epoll_ctl(ep, EPOLL_CTL_ADD, g_stop_pipe[0], &ev);
+ring_server.c:77  QNX8-EPOLL-002       int n = epoll_wait(ep, events, 2, 1000);
+ring_server.c:117 QNX8-PRCTL-018       prctl(PR_SET_NAME, "ring_main");
 Makefile:11  QNX8-SOCK-001        $(CC) $(CFLAGS) $< -o $@
 ```
 
@@ -362,11 +369,11 @@ The missing `-lsocket` is a **project-level** check. The sources call socket API
   "title": "Missing -lsocket linker flag for QNX io-sock",
   "qnx8_fix": "Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMake.",
   "message": "sources call socket APIs but no build file links -lsocket",
-  "evidence": { "file": "ring_server.c", "line": 22, "snippet": "int sock = socket(AF_INET, SOCK_DGRAM, 0);" }
+  "evidence": { "file": "ring_server.c", "line": 119, "snippet": "int sock = socket(AF_INET, SOCK_DGRAM, 0);" }
 }
 ```
 
-The auditor strips C comments and ignores text inside string literals. The original file's header comment mentions `<sys/epoll.h>`, and `perror("epoll_create1")` contains the name in a string; neither produces a false positive.
+The auditor strips C comments and ignores text inside string literals. The file's header comment mentions epoll and `sched_setaffinity()`, and log messages such as `"ring_server: epoll_create1 failed: %s"` contain API names; none of them produces a false positive. `syslog()` is not flagged: QNX 8.0's libc has it. The port moves logging to slog2 because slog2 is QNX's native system log, which `slog2info` and `qnx_read_slog2` read.
 
 ### 4.2 Look up the fix ✅
 
@@ -396,7 +403,7 @@ Queries can be API names, headers, raw compiler or linker errors (`"cannot find 
 Each compiler and linker diagnostic is parsed (`file`, `line`, `col`, `level`, `message`) and tagged with `rule_ids`. The full matching rules are attached as `porting_hints`, so an agent can fix code without guessing. Real `diagnostics` from iterations 1 and 2:
 
 ```json
-{ "iteration_1": [ { "file": "ring_server.c", "line": 12, "col": 10, "level": "fatal error",
+{ "iteration_1": [ { "file": "ring_server.c", "line": 24, "col": 10, "level": "fatal error",
                      "message": "sys/epoll.h: No such file or directory", "rule_ids": ["QNX8-EPOLL-002"] } ],
   "iteration_2": [ { "file": "ring_server.c", "line": 0, "col": 0, "level": "linker error",
                      "message": "undefined reference to `recv'", "rule_ids": ["QNX8-SOCK-001"] },
@@ -560,7 +567,7 @@ It instructs the agent to run env check → audit → lookup → patch (keeping 
 }
 ```
 
-The generated file sets `CMAKE_SYSTEM_NAME QNX` and uses `qcc`/`q++` with `CMAKE_<LANG>_COMPILER_TARGET gcc_ntox86_64` or `gcc_ntoaarch64le`. The same variant is used for C++; QNX 8.0's C++ runtime is libc++, so there is no `_gpp` variant. It restricts find-root to `$QNX_TARGET`, adds `-D_QNX_SOURCE` by default, and offers `-DQNX_LINK_SOCKET=ON`. It deliberately does **not** set `CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY`, because that would make `check_function_exists(epoll_create)` succeed falsely. The same files are available as resources `qnx://toolchain/x86_64` and `qnx://toolchain/aarch64le`, and checked in under `toolchains/`.
+The generated file sets `CMAKE_SYSTEM_NAME QNX` and uses `qcc`/`q++` with `CMAKE_<LANG>_COMPILER_TARGET gcc_ntox86_64` or `gcc_ntoaarch64le`. The same variant is used for C++, so C++ code builds against QNX 8.0's default C++ runtime, libc++. `qcc -V` still lists `_gpp` variants (see Step 3), but the toolchain deliberately never selects them. It restricts find-root to `$QNX_TARGET`, adds `-D_QNX_SOURCE` by default, and offers `-DQNX_LINK_SOCKET=ON`. It deliberately does **not** set `CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY`, because that would make `check_function_exists(epoll_create)` succeed falsely. The same files are available as resources `qnx://toolchain/x86_64` and `qnx://toolchain/aarch64le`, and checked in under `toolchains/`.
 
 ---
 

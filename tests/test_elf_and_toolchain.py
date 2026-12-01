@@ -44,7 +44,7 @@ def test_toolchain_generation(arch, variant, proc):
     assert "set(CMAKE_SYSTEM_NAME QNX)" in t
     assert f"set(CMAKE_SYSTEM_PROCESSOR {proc})" in t
     assert f"set(CMAKE_C_COMPILER_TARGET {variant})" in t and f"set(CMAKE_CXX_COMPILER_TARGET {variant})" in t
-    assert "_gpp" not in t  # QNX 8.0 uses libc++, not the removed GNU libstdc++ variant
+    assert "_gpp" not in t  # deliberately the default variant (libc++), never a _gpp variant
     assert t.count("(") == t.count(")")
 
 
