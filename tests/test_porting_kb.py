@@ -164,3 +164,78 @@ def test_porting_guide_markdown_lists_every_rule():
     md = porting_guide_markdown()
     assert md.startswith("# QNX OS 8.0")
     assert all(i in md for i in RULE_IDS)
+
+
+def _audit_source(tmp_path, code: str) -> dict[int, dict]:
+    (tmp_path / "x.c").write_text(code)
+    return {f["line"]: f for f in audit_directory(tmp_path) if f["rule_id"] == "QNX8-EPOLL-002"}
+
+
+def test_findings_in_linux_only_branches_are_info_not_errors(tmp_path):
+    """A correct port keeps the Linux path under #ifdef __linux__; those lines were once counted as errors."""
+    code = """#ifdef __linux__
+#include <sys/epoll.h>
+int a = epoll_create1(0);
+#elif defined(__QNX__)
+int b = epoll_create1(0);
+#else
+int c = epoll_create1(0);
+#endif
+#if defined(__linux__)
+int d = epoll_create1(0);
+#endif
+int e = epoll_create1(0);
+"""
+    f = _audit_source(tmp_path, code)
+    for line in (2, 3, 7, 10):  # Linux-only, or the #else after a branch QNX always takes: reported, but as info
+        assert f[line]["severity"] == "info" and f[line]["original_severity"] == "error"
+        assert f[line]["not_compiled_on_qnx"] is True
+    for line in (5, 12):  # the QNX branch and unguarded code
+        assert f[line]["severity"] == "error" and "not_compiled_on_qnx" not in f[line]
+
+
+def test_nested_and_negated_preprocessor_branches(tmp_path):
+    code = """#ifndef __linux__
+int q1 = epoll_create1(0);
+#else
+int l1 = epoll_create1(0);
+#  if HAVE_EXTRA
+int l2 = epoll_create1(0);
+#  endif
+#endif
+#ifdef __QNX__
+int q2 = epoll_create1(0);
+#else
+int l3 = epoll_create1(0);
+#endif
+#if FEATURE_X
+#  ifdef __linux__
+int l4 = epoll_create1(0);
+#  endif
+int u1 = epoll_create1(0);
+#endif
+#if defined(__linux__) || defined(__APPLE__)
+int l5 = epoll_create1(0);
+#endif
+#if defined(__linux__) || defined(SOMETHING)
+int u2 = epoll_create1(0);
+#endif
+#if !defined(__QNX__) && FEATURE_X
+int l6 = epoll_create1(0);
+#endif
+"""
+    f = _audit_source(tmp_path, code)
+    sev = {line: f[line]["severity"] for line in f}
+    linux_only = {4, 6, 12, 16, 21, 27}  # #else of #ifndef __linux__ (and nested inside it), #else of #ifdef __QNX__,
+    #                                     nested #ifdef __linux__, an all-non-QNX ||, and a && with !defined(__QNX__)
+    on_qnx = {2, 10, 18, 24}  # the QNX branches, code after a nested #endif, and an undecidable || stay errors
+    assert {line for line, s in sev.items() if s == "info"} == linux_only
+    assert {line for line, s in sev.items() if s == "error"} == on_qnx
+
+
+def test_socket_use_only_in_linux_branch_does_not_demand_lsocket(tmp_path):
+    (tmp_path / "Makefile").write_text("all:\n\t$(CC) x.c -o x\n")
+    (tmp_path / "x.c").write_text("#ifdef __linux__\nint s = socket(AF_INET, SOCK_DGRAM, 0);\n#endif\n")
+    assert "QNX8-SOCK-001" not in {f["rule_id"] for f in audit_directory(tmp_path)}
+    (tmp_path / "x.c").write_text("int s = socket(AF_INET, SOCK_DGRAM, 0);\n")
+    assert "QNX8-SOCK-001" in {f["rule_id"] for f in audit_directory(tmp_path)}

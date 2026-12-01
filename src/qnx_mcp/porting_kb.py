@@ -884,6 +884,98 @@ def _iter_project_files(repo_dir: Path) -> Iterable[tuple[Path, str]]:
             yield path, kind
 
 
+#: Macros that are defined only on a non-QNX OS: a branch requiring one of them is never compiled on QNX.
+_NON_QNX_OS_MACROS = {
+    "__linux__",
+    "__linux",
+    "linux",
+    "__gnu_linux__",
+    "__ANDROID__",
+    "__APPLE__",
+    "_WIN32",
+    "__FreeBSD__",
+}
+_QNX_MACROS = {"__QNX__", "__QNXNTO__"}
+_PP_DIRECTIVE_RE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$")
+_PP_TEST_RE = re.compile(r"^(!?)\s*(?:defined\s*\(\s*(\w+)\s*\)|defined\s+(\w+)|(\w+))$")
+
+_EXCLUDED, _TAKEN = "excluded-on-qnx", "taken-on-qnx"
+
+
+def _strip_parens(expr: str) -> str:
+    while expr.startswith("(") and expr.endswith(")") and expr.count("(") == 1 and expr.count(")") == 1:
+        expr = expr[1:-1].strip()
+    return expr
+
+
+def _classify_test(expr: str) -> str | None:
+    """One test such as ``defined(__linux__)`` or ``!defined(__QNX__)``: excluded on QNX, taken on QNX, or unknown."""
+    m = _PP_TEST_RE.match(_strip_parens(expr.strip()))
+    if not m:
+        return None
+    negated, name = bool(m.group(1)), m.group(2) or m.group(3) or m.group(4)
+    if name in _NON_QNX_OS_MACROS:
+        return _TAKEN if negated else _EXCLUDED
+    if name in _QNX_MACROS:
+        return _EXCLUDED if negated else _TAKEN
+    return None
+
+
+def _classify_condition(expr: str) -> str | None:
+    """Classify a ``#if``/``#elif`` expression. Undecidable conditions return None (the branch is audited normally)."""
+    expr = _strip_parens(expr.strip())
+    if "&&" in expr and "||" not in expr:
+        parts = [_classify_test(p) for p in expr.split("&&")]
+        if _EXCLUDED in parts:  # one false conjunct on QNX makes the whole branch dead on QNX
+            return _EXCLUDED
+        return _TAKEN if all(p == _TAKEN for p in parts) else None
+    if "||" in expr and "&&" not in expr:
+        parts = [_classify_test(p) for p in expr.split("||")]
+        if _TAKEN in parts:
+            return _TAKEN
+        return _EXCLUDED if all(p == _EXCLUDED for p in parts) else None
+    return _classify_test(expr)
+
+
+def non_qnx_branch_lines(lines: list[str]) -> list[bool]:
+    """For each line, whether it sits in a preprocessor branch that QNX never compiles, such as the body of
+    ``#ifdef __linux__``, the ``#else`` of ``#ifndef __linux__`` or of ``#ifdef __QNX__``, nested to any depth.
+    Directive lines themselves are reported as outside the branch they open or close."""
+    stack: list[dict] = []  # per #if chain: is the current branch excluded, and was an earlier branch taken on QNX
+    out: list[bool] = []
+    for line in lines:
+        m = _PP_DIRECTIVE_RE.match(line)
+        if not m:
+            out.append(any(f["excluded"] for f in stack))
+            continue
+        out.append(any(f["excluded"] for f in stack))
+        kind, rest = m.group(1), m.group(2).split("//")[0].strip().rstrip("\\").strip()
+        if kind in ("if", "ifdef", "ifndef"):
+            if kind == "ifdef":
+                cls = _classify_test(rest)
+            elif kind == "ifndef":
+                cls = _classify_test("!" + rest)
+            else:
+                cls = _classify_condition(rest)
+            stack.append({"excluded": cls == _EXCLUDED, "taken": cls == _TAKEN})
+        elif not stack:
+            continue  # unbalanced #elif/#else/#endif: ignore rather than guess
+        elif kind == "elif":
+            frame = stack[-1]
+            if frame["taken"]:
+                frame["excluded"] = True
+            else:
+                cls = _classify_condition(rest)
+                frame["excluded"] = cls == _EXCLUDED
+                frame["taken"] = cls == _TAKEN
+        elif kind == "else":
+            frame = stack[-1]
+            frame["excluded"] = frame["taken"]
+        else:  # endif
+            stack.pop()
+    return out
+
+
 def _finding(rule: PortingRule, file: str, line: int, snippet: str) -> dict:
     return {
         "file": file,
@@ -903,6 +995,11 @@ def audit_directory(repo_dir: Path) -> list[dict]:
     Returns findings with ``file:line`` citations.  Besides per-line pattern
     matches, two project-level link checks are performed: socket API use without
     ``-lsocket`` and slog2 use without ``-lslog2`` in any build file.
+
+    Code in a branch QNX never compiles (``#ifdef __linux__``, the ``#else`` of
+    ``#ifdef __QNX__``, ...) is still reported, but as ``info`` with
+    ``not_compiled_on_qnx: true`` and its ``original_severity``, and it does not
+    count as socket/slog2 use for the link checks.
     """
     repo_dir = Path(repo_dir)
     findings: list[dict] = []
@@ -924,7 +1021,9 @@ def audit_directory(repo_dir: Path) -> list[dict]:
             build_texts[rel] = text
             code_only = text.splitlines()
         raw_lines = raw.splitlines()
-        for lineno, line in enumerate(text.splitlines(), start=1):
+        text_lines = text.splitlines()
+        not_on_qnx = non_qnx_branch_lines(text_lines) if kind == "source" else [False] * len(text_lines)
+        for lineno, line in enumerate(text_lines, start=1):
             if not line.strip():
                 continue
             shown = raw_lines[lineno - 1] if lineno - 1 < len(raw_lines) else line
@@ -933,8 +1032,13 @@ def audit_directory(repo_dir: Path) -> list[dict]:
                 if not rule.source_pattern or kind not in rule.applies_to:
                     continue
                 if re.search(rule.source_pattern, line if rule.match_strings else code_line):
-                    findings.append(_finding(rule, rel, lineno, shown))
-            if kind == "source":
+                    f = _finding(rule, rel, lineno, shown)
+                    if not_on_qnx[lineno - 1]:
+                        # e.g. the Linux path a port keeps under #ifdef __linux__: QNX never compiles it.
+                        f["original_severity"], f["severity"] = f["severity"], "info"
+                        f["not_compiled_on_qnx"] = True
+                    findings.append(f)
+            if kind == "source" and not not_on_qnx[lineno - 1]:
                 if socket_use is None and _SOCKET_USE_RE.search(code_line):
                     socket_use = (rel, lineno, shown)
                 if slog2_use is None and _SLOG2_USE_RE.search(code_line):

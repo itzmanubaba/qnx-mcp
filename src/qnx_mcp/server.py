@@ -248,9 +248,17 @@ def qnx_read_slog2(
     buffer_filter: Annotated[str, Field(max_length=200, description="Substring of buffer set or buffer name")] = "",
     min_severity: Severity | None = None,
     contains: Annotated[str, Field(max_length=200, description="Substring the message must contain")] = "",
+    keep_unknown_severity: Annotated[
+        bool,
+        Field(description="With min_severity: keep entries whose severity slog2info did not print (default true)"),
+    ] = True,
 ) -> dict[str, Any]:
     """Read `slog2info` on the QNX 8.0 target and return structured entries
-    (timestamp, buffer_set, pid, buffer, severity, code, message)."""
+    (timestamp, buffer_set, pid, buffer, severity, code, message).
+
+    Some slog2info layouts print no severity at all. With `min_severity`, such entries are kept (severity null)
+    and counted in `unknown_severity_count`, instead of being filtered out; pass keep_unknown_severity=false
+    to drop them."""
     window = tail if not (buffer_filter or min_severity or contains) else min(20000, tail * 50)
     res = ssh_exec(CFG, f"slog2info 2>&1 | tail -n {int(window)}", timeout_s=30)
     if not res["ok"]:
@@ -263,16 +271,30 @@ def qnx_read_slog2(
         ]
     if min_severity:
         lvl = SLOG2_SEVERITIES.index(min_severity)
-        entries = [e for e in entries if e.get("severity_level") is not None and e["severity_level"] <= lvl]
+        entries = [
+            e
+            for e in entries
+            if (e.get("severity_level") is None and keep_unknown_severity)
+            or (e.get("severity_level") is not None and e["severity_level"] <= lvl)
+        ]
     if contains:
         entries = [e for e in entries if contains.lower() in (e.get("message") or e.get("raw", "")).lower()]
     entries = entries[-tail:]
-    return {
+    out: dict[str, Any] = {
         "ok": True,
         "count": len(entries),
         "parsed_count": sum(1 for e in entries if e.get("parsed")),
         "entries": entries,
     }
+    if min_severity:
+        unknown = sum(1 for e in entries if e.get("severity_level") is None)
+        out["unknown_severity_count"] = unknown
+        if unknown:
+            out["note"] = (
+                f"{unknown} entries have no severity in this slog2info output; they were kept rather than "
+                f"filtered by min_severity={min_severity} (keep_unknown_severity=false drops them)"
+            )
+    return out
 
 
 def _trace_script(remote_dir: str, command: str, duration_s: int) -> str:

@@ -65,7 +65,9 @@ def test_read_slog2_tool_filters(monkeypatch):
     raw = (REPO / "tests" / "fixtures" / "slog2info_sample.txt").read_text()
     monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, timeout_s=15: {"ok": True, "stdout": raw, "stderr": ""})
     assert [e["code"] for e in server.qnx_read_slog2(buffer_filter="ring_server")["entries"]] == [13, 4]
-    assert server.qnx_read_slog2(min_severity="ERROR")["count"] == 1
+    assert server.qnx_read_slog2(min_severity="ERROR", keep_unknown_severity=False)["count"] == 1
+    kept = server.qnx_read_slog2(min_severity="ERROR")  # the 4 lines printed without a severity are kept
+    assert (kept["count"], kept["unknown_severity_count"]) == (5, 4) and "note" in kept
     assert server.qnx_read_slog2(contains="pulse verified")["entries"][0]["buffer"] == "smoke"
 
 
@@ -193,3 +195,14 @@ def test_qemu_status_names_the_ssh_key_even_when_qemu_runs(monkeypatch):
     assert not res["ssh_reachable"]
     assert res["hint"].startswith(SSH_KEY_HINT)
     assert "install QNX SDP" not in res["hint"] and "boot the VM" not in res["hint"]
+
+
+def test_read_slog2_min_severity_keeps_entries_when_slog2info_prints_no_severity(monkeypatch):
+    """On the reference QNX 8.0 guest slog2info prints no severity at all, and min_severity once returned nothing."""
+    raw = (REPO / "tests" / "fixtures" / "live" / "slog2info.txt").read_text()
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, timeout_s=15: {"ok": True, "stdout": raw, "stderr": ""})
+    res = server.qnx_read_slog2(min_severity="ERROR", tail=20)
+    assert res["count"] == 20 and res["unknown_severity_count"] == 20
+    assert all(e["severity"] is None for e in res["entries"])
+    assert server.qnx_read_slog2(min_severity="ERROR", keep_unknown_severity=False)["count"] == 0
+    assert "unknown_severity_count" not in server.qnx_read_slog2(tail=5)
