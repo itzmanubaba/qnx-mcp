@@ -1,5 +1,7 @@
 # qnx-mcp: MCP Server & Autonomous Porting Workbench for QNX OS 8.0
 
+[![ci](https://github.com/manvendersingh21/qnx-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/manvendersingh21/qnx-mcp/actions/workflows/ci.yml)
+
 **QNX Global Hackathon 2026 submission**
 - **Primary category:** Developer Tooling & Host Tools
 - **Bonus prizes:** Best Codelab / Tutorial ([`codelab/CODELAB.md`](codelab/CODELAB.md)), Best Use of QNX-Specific Technologies
@@ -30,7 +32,7 @@ AI coding agents (Claude Code, Cursor, VS Code Copilot, JetBrains Junie, Windsur
  │ trace_parser.py  traceprinter → structural summary + scheduling advisories           │
  │ toolchain.py     CMake toolchain generator (gcc_ntox86_64 / gcc_ntoaarch64le)        │
  └───────────────┬───────────────────────────────────────────────┬───────────────────────┘
-                 │ host: QNX SDP 8.0                             │ SSH :2222/:2223 (QEMU hostfwd)
+                 │ host: QNX SDP 8.0                             │ SSH :2222 (QEMU hostfwd)
                  ▼                                               ▼
    qcc · q++ · make · traceprinter              QNX OS 8.0 guest: procnto-smp · io-sock · sshd
                                                 pidin · slog2info · tracelogger · /data/qnx-mcp
@@ -61,9 +63,9 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"    # or: uv venv --se
 .venv/bin/pytest -q                                            # or: make check
 .venv/bin/python scripts/demo_port_loop.py --offline           # audit + lookup via real MCP calls, no QNX needed
 # with QNX SDP 8.0 installed:
-QNX_VM_DIR=~/qnxvm-mcp QNX_SSH_PORT=2223 ./scripts/bootstrap_qnx_qemu.sh && ~/qnxvm-mcp/run_headless.sh
-QNX_SSH_PORT=2223 .venv/bin/python scripts/verify_live_mcp.py --save-fixtures
-QNX_SSH_PORT=2223 .venv/bin/python scripts/demo_port_loop.py
+./scripts/bootstrap_qnx_qemu.sh && ~/qnxvm-mcp/run_headless.sh     # VM in ~/qnxvm-mcp, SSH on 127.0.0.1:2222
+.venv/bin/python scripts/verify_live_mcp.py --save-fixtures
+.venv/bin/python scripts/demo_port_loop.py
 ```
 
 Register with Claude Code (`.mcp.json`):
@@ -71,7 +73,7 @@ Register with Claude Code (`.mcp.json`):
 ```json
 { "mcpServers": { "qnx-mcp": {
     "command": "/home/you/qnx-mcp/.venv/bin/qnx-mcp",
-    "env": { "QNX_SDP_DIR": "/home/you/qnx800", "QNX_SSH_PORT": "2223", "QNX_REMOTE_WORKDIR": "/data/qnx-mcp" } } } }
+    "env": { "QNX_SDP_DIR": "/home/you/qnx800" } } } }
 ```
 
 Cursor (`.cursor/mcp.json`, same `mcpServers` shape) and VS Code (`.vscode/mcp.json`, top-level `"servers"` with `"type": "stdio"`) are in [Codelab Step 2.3](codelab/CODELAB.md#23-register-with-your-agent).
@@ -111,7 +113,7 @@ Every rule includes a triggering example. The test suite proves each rule fires 
 
 | Gate | Status |
 |---|---|
-| `make check` (ruff lint + format, shellcheck, pytest), enforced in CI on every push | ✅ 118 passed. Includes the live-fixture tests (parsers vs. real QNX 8.0 output in `tests/fixtures/live/`), repo invariants (`tests/test_repo_invariants.py`: script exec bits, `CC :=` in Makefiles, valid JSON in docs, no secrets) and, on a host with the SDP, `qcc -Werror` builds of the C samples |
+| `make check` (ruff lint + format, shellcheck, pytest), enforced in CI on every push | ✅ all tests pass (0 failed). Includes the live-fixture tests (parsers vs. real QNX 8.0 output in `tests/fixtures/live/`), repo invariants (`tests/test_repo_invariants.py`: script exec bits, `CC :=` in Makefiles, valid JSON in docs, no secrets) and, on a host with the SDP, `qcc -Werror` builds of the C samples |
 | Real MCP stdio round trip (official client SDK) | ✅ in the unit suite and in `demo_port_loop.py --offline` (`docs/captures/demo_port_loop_offline.json`) |
 | Live run on QNX 8.0 QEMU (`verify_live_mcp.py`, full `demo_port_loop.py`) | ✅ 2026-11-29, QNX SDP 8.0 + patch set 8.0.6, x86_64 QEMU (TCG): `verify_live_mcp.py` 23/23, `demo_port_loop.py` 21/21. Transcripts: `docs/captures/verify_live_mcp.json`, `docs/captures/demo_port_loop.json` |
 

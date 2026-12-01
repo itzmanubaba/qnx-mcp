@@ -60,7 +60,12 @@ def test_doc_json_examples_are_valid_json(doc):
 
 @pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)
 def test_docs_quote_real_values_not_placeholders(doc):
-    hits = re.findall(r"<(?:pid|port|n|k|m|placeholder)s?>", doc.read_text())
+    # Value placeholders (<pid>) and repo placeholders (`git clone <this-repo>` survived until the repo went public).
+    hits = re.findall(
+        r"<(?:pid|port|n|k|m|placeholder)s?>|<(?:(?:this|your|the)[-_ ]?)?repo(?:sitory)?(?:[-_ ]?url)?>",
+        doc.read_text(),
+        re.IGNORECASE,
+    )
     assert not hits, f"{doc.name} has placeholder values {sorted(set(hits))}; use docs/captures/*.json"
 
 

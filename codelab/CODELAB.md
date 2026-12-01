@@ -42,7 +42,7 @@ You will learn:
 ```bash
 sudo apt-get update
 sudo apt-get install -y qemu-system-x86 openssh-client python3-venv make git
-ls -l /dev/kvm   # optional: KVM makes the VM much faster; without it QEMU uses TCG emulation
+ls -l /dev/kvm   # optional: KVM is optional; without it QEMU uses TCG emulation
 ```
 
 ### 1.2 Install QNX SDP 8.0 (headless) ✅
@@ -91,7 +91,7 @@ which mkqnximage traceprinter
 Otherwise:
 
 ```bash
-git clone <this-repo> qnx-mcp && cd qnx-mcp
+git clone https://github.com/manvendersingh21/qnx-mcp.git && cd qnx-mcp
 ./scripts/bootstrap_qnx_qemu.sh                       # ~/qnxvm-mcp, SSH on 127.0.0.1:2222 (QNX_SSH_PORT to change)
 tmux new -d -s qnxvm ~/qnxvm-mcp/run_headless.sh      # boot; `tmux attach -t qnxvm` for the serial console
 ```
@@ -142,7 +142,7 @@ python3 -m venv .venv            # or: uv venv --seed .venv
 Verified output on the authoring host (no QNX needed: SSH and the SDP are mocked):
 
 ```
-118 passed
+all tests pass (0 failed)
 ```
 
 Five of these run the parsers against **real** QNX 8.0 output shipped in `tests/fixtures/live/` (captured on the reference VM). Step 3.3's `--save-fixtures` replaces those files with captures from *your* VM.
@@ -173,8 +173,6 @@ Replace `/home/you/qnx-mcp` with your absolute checkout path.
       "args": [],
       "env": {
         "QNX_SDP_DIR": "/home/you/qnx800",
-        "QNX_SSH_PORT": "2222",
-        "QNX_SSH_KEY": "/home/you/.ssh/qnxvm_ed25519",
         "QNX_REMOTE_WORKDIR": "/data/qnx-mcp"
       }
     }
@@ -186,7 +184,7 @@ Replace `/home/you/qnx-mcp` with your absolute checkout path.
 
 ```bash
 claude mcp add qnx-mcp -s project \
-  -e QNX_SDP_DIR=$HOME/qnx800 -e QNX_SSH_PORT=2222 -e QNX_SSH_KEY=$HOME/.ssh/qnxvm_ed25519 \
+  -e QNX_SDP_DIR=$HOME/qnx800 \
   -- $HOME/qnx-mcp/.venv/bin/qnx-mcp
 claude mcp list        # qnx-mcp should show as connected
 ```
@@ -198,7 +196,7 @@ claude mcp list        # qnx-mcp should show as connected
   "mcpServers": {
     "qnx-mcp": {
       "command": "/home/you/qnx-mcp/.venv/bin/qnx-mcp",
-      "env": { "QNX_SDP_DIR": "/home/you/qnx800", "QNX_SSH_PORT": "2222", "QNX_SSH_KEY": "/home/you/.ssh/qnxvm_ed25519" }
+      "env": { "QNX_SDP_DIR": "/home/you/qnx800" }
     }
   }
 }
@@ -212,7 +210,7 @@ claude mcp list        # qnx-mcp should show as connected
     "qnx-mcp": {
       "type": "stdio",
       "command": "/home/you/qnx-mcp/.venv/bin/qnx-mcp",
-      "env": { "QNX_SDP_DIR": "/home/you/qnx800", "QNX_SSH_PORT": "2222", "QNX_SSH_KEY": "/home/you/.ssh/qnxvm_ed25519" }
+      "env": { "QNX_SDP_DIR": "/home/you/qnx800" }
     }
   }
 }
@@ -282,7 +280,7 @@ claude mcp list        # qnx-mcp should show as connected
 ### 3.3 Verify everything at once, and capture your own evidence 🧪
 
 ```bash
-QNX_SSH_PORT=2222 .venv/bin/python scripts/verify_live_mcp.py --save-fixtures
+.venv/bin/python scripts/verify_live_mcp.py --save-fixtures
 ```
 
 This script launches the server over stdio **with the official MCP client SDK** (just as your agent does). It then calls `qnx_env_check` → `qnx_qemu_status` → `qnx_compile` → `qnx_deploy_and_run` → `qnx_inspect_pidin` → `qnx_read_slog2` → `qnx_capture_trace` and asserts QNX 8.0 facts at each step. It writes `docs/captures/verify_live_mcp.json` (every request and response) and, with `--save-fixtures`, raw target output into `tests/fixtures/live/`. Re-run `pytest` and the 5 live-fixture tests now run against your VM's real output.
