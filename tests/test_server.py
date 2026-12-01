@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from qnx_mcp import server
+from qnx_mcp.target_ssh import SSH_KEY_HINT
 
 REPO = Path(__file__).resolve().parents[1]
 EXPECTED_TOOLS = {
@@ -160,3 +161,35 @@ def test_env_check_unreachable_on_ssh_transport_failure(monkeypatch):
     monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, **kw: reply)
     res = server.qnx_env_check()
     assert not res["target"]["reachable"] and not res["summary"]["ready"]
+
+
+DENIED = {
+    "ok": False,
+    "returncode": 255,
+    "stdout": "",
+    "stderr": "root@127.0.0.1: Permission denied (publickey,keyboard-interactive).\n",
+}
+
+
+def test_env_check_names_the_ssh_key_when_guest_rejects_it(monkeypatch):
+    monkeypatch.setattr(server, "host_tool_check", lambda cfg: {"ok": True})
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, **kw: DENIED)
+    res = server.qnx_env_check()
+    assert not res["target"]["reachable"]
+    assert res["target"]["hint"].startswith(SSH_KEY_HINT)
+
+
+def test_env_check_has_no_key_hint_when_vm_is_down(monkeypatch):
+    monkeypatch.setattr(server, "host_tool_check", lambda cfg: {"ok": True})
+    reply = {"ok": False, "returncode": 255, "stdout": "", "stderr": "Connection refused"}
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, **kw: reply)
+    assert server.qnx_env_check()["target"]["hint"] is None
+
+
+def test_qemu_status_names_the_ssh_key_even_when_qemu_runs(monkeypatch):
+    monkeypatch.setattr(server, "_qemu_processes", lambda port: [{"serves_configured_port": True}])
+    monkeypatch.setattr(server, "ssh_exec", lambda cfg, cmd, **kw: DENIED)
+    res = server.qnx_qemu_status()
+    assert not res["ssh_reachable"]
+    assert res["hint"].startswith(SSH_KEY_HINT)
+    assert "install QNX SDP" not in res["hint"] and "boot the VM" not in res["hint"]

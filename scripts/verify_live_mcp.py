@@ -69,7 +69,9 @@ async def main(args: argparse.Namespace) -> int:
                 )
                 h.check("target reachable over SSH", s["target_ok"], env["target"]["stderr"][:200], soft=True)
                 print(
-                    "\nEnvironment not ready: install QNX SDP 8.0 and boot the QNX 8.0 QEMU VM "
+                    f"\nEnvironment not ready: {env['target']['hint']}"
+                    if s["host_sdp_ok"] and env["target"].get("hint")
+                    else "\nEnvironment not ready: install QNX SDP 8.0 and boot the QNX 8.0 QEMU VM "
                     "(scripts/bootstrap_qnx_qemu.sh), then re-run."
                 )
                 h.save("-not-ready")

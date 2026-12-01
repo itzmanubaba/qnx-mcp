@@ -57,9 +57,25 @@ def discover_sdp_dir() -> Path:
     return cands[0]
 
 
+#: Key that scripts/bootstrap_qnx_qemu.sh creates; only its .pub is baked into the guest image.
+BOOTSTRAP_SSH_KEY = "~/.ssh/qnxvm_ed25519"
+#: Used only when the bootstrap key does not exist (e.g. a guest provisioned some other way).
+FALLBACK_SSH_KEY = "~/.ssh/id_ed25519"
+DEFAULT_SSH_PORT = 2222
+
+
 def _env_port() -> int:
-    raw = os.environ.get("QNX_TARGET_PORT") or os.environ.get("QNX_SSH_PORT") or "2222"
+    raw = os.environ.get("QNX_TARGET_PORT") or os.environ.get("QNX_SSH_PORT") or str(DEFAULT_SSH_PORT)
     return int(raw)
+
+
+def default_ssh_key() -> Path:
+    """``$QNX_SSH_KEY`` exactly as given if set; else the bootstrap key if it exists; else ``id_ed25519``."""
+    explicit = os.environ.get("QNX_SSH_KEY")
+    if explicit:
+        return Path(explicit).expanduser()
+    bootstrap = Path(BOOTSTRAP_SSH_KEY).expanduser()
+    return bootstrap if bootstrap.is_file() else Path(FALLBACK_SSH_KEY).expanduser()
 
 
 class QnxMcpConfig(BaseModel):
@@ -70,11 +86,7 @@ class QnxMcpConfig(BaseModel):
     target_host: str = Field(default_factory=lambda: os.environ.get("QNX_TARGET_HOST", "127.0.0.1"))
     target_port: int = Field(default_factory=_env_port, ge=1, le=65535)
     target_user: str = Field(default_factory=lambda: os.environ.get("QNX_TARGET_USER", "root"))
-    ssh_key: Path = Field(
-        default_factory=lambda: Path(
-            os.environ.get("QNX_SSH_KEY", str(Path.home() / ".ssh" / "id_ed25519"))
-        ).expanduser()
-    )
+    ssh_key: Path = Field(default_factory=default_ssh_key)
     remote_workdir: str = Field(default_factory=lambda: os.environ.get("QNX_REMOTE_WORKDIR", "/data/qnx-mcp"))
     default_arch: str = Field(default_factory=lambda: os.environ.get("QNX_ARCH", "x86_64"))
     command_timeout_s: int = Field(default_factory=lambda: int(os.environ.get("QNX_CMD_TIMEOUT_S", "120")))

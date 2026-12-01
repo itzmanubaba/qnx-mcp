@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -35,3 +37,32 @@ def test_sdp_discovery_prefers_dir_with_env_script(monkeypatch, tmp_path):
     monkeypatch.setenv("QNX_SDP_DIR", str(tmp_path / "missing"))
     monkeypatch.setenv("QNX_HOST", str(sdp / "host" / "linux" / "x86_64"))
     assert discover_sdp_dir() == sdp
+
+
+def _touch_key(name: str) -> Path:
+    key = Path.home() / ".ssh" / name
+    key.parent.mkdir(parents=True, exist_ok=True)
+    key.write_text("dummy")
+    return key
+
+
+def test_ssh_key_defaults_to_bootstrap_key_when_present():
+    key = _touch_key("qnxvm_ed25519")
+    _touch_key("id_ed25519")
+    assert QnxMcpConfig().ssh_key == key
+
+
+def test_ssh_key_falls_back_to_id_ed25519_without_bootstrap_key():
+    assert QnxMcpConfig().ssh_key == Path.home() / ".ssh" / "id_ed25519"
+
+
+def test_explicit_ssh_key_is_kept_without_fallback(monkeypatch):
+    _touch_key("qnxvm_ed25519")
+    monkeypatch.setenv("QNX_SSH_KEY", "~/keys/missing_key")
+    assert QnxMcpConfig().ssh_key == Path.home() / "keys" / "missing_key"
+
+
+def test_empty_ssh_key_env_uses_default(monkeypatch):
+    key = _touch_key("qnxvm_ed25519")
+    monkeypatch.setenv("QNX_SSH_KEY", "")
+    assert QnxMcpConfig().ssh_key == key

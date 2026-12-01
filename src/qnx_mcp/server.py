@@ -43,6 +43,7 @@ from .target_ssh import (
     parse_slog2info_output,
     parse_uname,
     split_sections,
+    ssh_auth_hint,
     ssh_download,
     ssh_exec,
     summarize_threads,
@@ -132,6 +133,7 @@ def qnx_env_check() -> dict[str, Any]:
             "remote_workdir": CFG.remote_workdir,
             "remote_workdir_exists": reachable and workdir_line.startswith("d"),
             "stderr": target["stderr"][-1000:],
+            "hint": None if reachable else ssh_auth_hint(CFG, target["stderr"]),
         },
         "summary": {
             "host_sdp_ok": host["ok"],
@@ -423,7 +425,7 @@ def qnx_qemu_status() -> dict[str, Any]:
     }
     if not res["ok"]:
         out["ssh_error"] = res["stderr"][-1000:]
-        out["hint"] = (
+        out["hint"] = ssh_auth_hint(CFG, res["stderr"]) or (
             "No QEMU process forwards this port; boot the VM (scripts/bootstrap_qnx_qemu.sh) "
             if not any(p["serves_configured_port"] for p in qemu)
             else "QEMU is running but SSH failed: check sshd in the guest and the authorized key."

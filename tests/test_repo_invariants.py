@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from qnx_mcp.config import discover_sdp_dir
+from qnx_mcp.config import BOOTSTRAP_SSH_KEY, DEFAULT_SSH_PORT, discover_sdp_dir
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS = [REPO / "README.md", REPO / "codelab" / "CODELAB.md"]
@@ -91,3 +91,13 @@ def test_c_samples_build_warning_free_with_qcc(sample, tmp_path):
     env = {**os.environ, "HOME": REAL_HOME}
     res = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=180, env=env)
     assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_server_defaults_match_bootstrap_script():
+    """The server once defaulted to ~/.ssh/id_ed25519 while the bootstrap baked in qnxvm_ed25519: `make live` failed."""
+    script = (REPO / "scripts" / "bootstrap_qnx_qemu.sh").read_text()
+    key = re.search(r'^SSH_KEY="\$\{QNX_SSH_KEY:-\$HOME/([^}"]+)\}"', script, re.M)
+    port = re.search(r'^SSH_PORT="\$\{QNX_SSH_PORT:-(\d+)\}"', script, re.M)
+    assert key and port, "bootstrap_qnx_qemu.sh no longer declares SSH_KEY/SSH_PORT defaults in the expected form"
+    assert "~/" + key.group(1) == BOOTSTRAP_SSH_KEY
+    assert int(port.group(1)) == DEFAULT_SSH_PORT

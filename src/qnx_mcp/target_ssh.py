@@ -58,6 +58,17 @@ def quote_args(args: list[str] | None) -> str:
     return " ".join(shlex.quote(a) for a in args)
 
 
+SSH_KEY_HINT = "the guest only trusts the key the bootstrap created; set QNX_SSH_KEY=~/.ssh/qnxvm_ed25519"
+
+
+def ssh_auth_hint(cfg: QnxMcpConfig, stderr: str) -> str | None:
+    """Actionable hint when the guest rejected our key (as opposed to being down or unbooted)."""
+    if "Permission denied (publickey" not in stderr:
+        return None
+    state = "" if cfg.ssh_key.is_file() else ", which does not exist"
+    return f"{SSH_KEY_HINT} (this server used {cfg.ssh_key}{state})"
+
+
 def _common_opts(cfg: QnxMcpConfig) -> list[str]:
     opts = [
         "-o",

@@ -154,7 +154,7 @@ Five of these run the parsers against **real** QNX 8.0 output shipped in `tests/
 | `QNX_SDP_DIR` | auto-discovered | Directory containing `qnxsdp-env.sh` |
 | `QNX_SSH_PORT` / `QNX_TARGET_PORT` | `2222` | Host port forwarded to the guest's sshd |
 | `QNX_TARGET_HOST` / `QNX_TARGET_USER` | `127.0.0.1` / `root` | SSH endpoint |
-| `QNX_SSH_KEY` | `~/.ssh/id_ed25519` | Private key (BatchMode, so no password prompts). The bootstrap creates `~/.ssh/qnxvm_ed25519`, so set this |
+| `QNX_SSH_KEY` | `~/.ssh/qnxvm_ed25519` if it exists, else `~/.ssh/id_ed25519` | Private key (BatchMode, so no password prompts). The default is the key the bootstrap creates, so a bootstrapped VM needs no override; an explicit value is used exactly as given |
 | `QNX_REMOTE_WORKDIR` | `/data/qnx-mcp` | The only directory `qnx-mcp` writes to on the target |
 | `QNX_ARCH` | `x86_64` | `x86_64` or `aarch64le` (used by the ELF check and `qnx_compile`) |
 | `QNX_MCP_LOG_LEVEL` | `WARNING` | Server log level (logs go to **stderr** only) |
