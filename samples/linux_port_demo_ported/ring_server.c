@@ -59,6 +59,11 @@ static int setup_slog2(void) {
 static void *rx_thread(void *arg) {
     (void)arg;
     pthread_setname_np(pthread_self(), "ring_rx");
+    /* QNX8-AFFINITY-004: runmask instead of cpu_set_t/sched_setaffinity(). It pins the calling thread only
+     * (threads created later get the inherit mask), so the receiver pins itself, as on Linux. */
+    if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)RUNMASK_CPU0) == -1) {
+        slog2f(g_log, 11, SLOG2_WARNING, "ring_server: ThreadCtl(RUNMASK) failed: %s", strerror(errno));
+    }
     struct pollfd pfds[2] = {
         {.fd = g_sock, .events = POLLIN},
         {.fd = g_stop_pipe[0], .events = POLLIN},
@@ -110,11 +115,6 @@ int main(int argc, char **argv) {
         return 1;
     }
     pthread_setname_np(pthread_self(), "ring_main");
-
-    /* QNX8-AFFINITY-004: runmask instead of cpu_set_t/sched_setaffinity. New threads inherit it. */
-    if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)RUNMASK_CPU0) == -1) {
-        slog2f(g_log, 11, SLOG2_WARNING, "ring_server: ThreadCtl(RUNMASK) failed: %s", strerror(errno));
-    }
 
     g_sock = socket(AF_INET, SOCK_DGRAM, 0);
     if (g_sock < 0) {

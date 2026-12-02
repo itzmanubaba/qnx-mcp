@@ -1,6 +1,6 @@
 {
   "script": "demo_port_loop",
-  "captured_at": "2026-12-01T20:51:37+0000",
+  "captured_at": "2026-12-02T01:02:27+0000",
   "results": [
     {
       "step": "flags <sys/epoll.h> / epoll_create1",
@@ -65,7 +65,7 @@
     {
       "step": "QNX ELF artifact",
       "status": "PASS",
-      "detail": "[{'path': '/tmp/qnx-mcp-demo-2slhnzm8/ring_server/ring_server', 'qnx_elf': True, 'machine': 'x86_64', 'type': 'DYN', 'interpreter': '/usr/lib/ldqnx-64.so.2', 'note': 'QNX ELF for x86_64'}]"
+      "detail": "[{'path': '/tmp/qnx-mcp-demo-l8_i96sy/ring_server/ring_server', 'qnx_elf': True, 'machine': 'x86_64', 'type': 'DYN', 'interpreter': '/usr/lib/ldqnx-64.so.2', 'note': 'QNX ELF for x86_64'}]"
     },
     {
       "step": "no error-severity findings remain",
@@ -80,12 +80,12 @@
     {
       "step": "all datagrams round-tripped via io-sock",
       "status": "PASS",
-      "detail": "ring_server on QNX: port=45762 runmask=0x1 sent=5 received=5 OK"
+      "detail": "ring_server on QNX: port=31555 runmask=0x1 sent=5 received=5 OK"
     },
     {
       "step": "spawned in background",
       "status": "PASS",
-      "detail": "pid=42864661"
+      "detail": "pid=51568661"
     },
     {
       "step": "ring_server threads visible",
@@ -93,9 +93,19 @@
       "detail": "{'thread_count': 2, 'process_count': 1, 'states': {'NANOSLEEP': 1, 'SIGWAITINFO': 1}}"
     },
     {
-      "step": "receiver at explicit SCHED_RR priority 15",
+      "step": "thread names ring_main / ring_rx",
       "status": "PASS",
-      "detail": ""
+      "detail": "['ring_main', 'ring_rx']"
+    },
+    {
+      "step": "ring_rx at explicit SCHED_RR priority 15",
+      "status": "PASS",
+      "detail": "15r"
+    },
+    {
+      "step": "ring_rx runmask pins it to CPU 0",
+      "status": "PASS",
+      "detail": "runmask=0x00000001 last_cpu=0"
     },
     {
       "step": "ring_server slog2 entries",
@@ -106,21 +116,56 @@
       "step": "completion logged",
       "status": "PASS",
       "detail": ""
+    },
+    {
+      "step": "slog2 severities read",
+      "status": "PASS",
+      "detail": "INFO"
+    },
+    {
+      "step": "trace captured + decoded",
+      "status": "PASS",
+      "detail": "host traceprinter (QNX SDP 8.0)"
+    },
+    {
+      "step": "ring_rx made the runmask call (0x1, returned 0)",
+      "status": "PASS",
+      "detail": "[{'mask': '0x1', 'ret': 0}]"
+    },
+    {
+      "step": "ring_rx ran only on CPU 0 after pinning itself",
+      "status": "PASS",
+      "detail": "cpus_after_runmask=[0] cpus_seen=[0]"
+    },
+    {
+      "step": "ring_rx scheduled RR at priority 15",
+      "status": "PASS",
+      "detail": "['RR'] [15]"
+    },
+    {
+      "step": "advisories scoped to ring_server",
+      "status": "PASS",
+      "detail": "SCHEDULING_CHANGES"
+    },
+    {
+      "step": "remote .kev removed",
+      "status": "PASS",
+      "detail": ""
     }
   ],
   "transcript": [
     {
       "tool": "qnx_port_audit",
       "arguments": {
-        "repo_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server"
+        "repo_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server"
       },
       "is_error": false,
       "response": {
-        "repo_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server",
-        "finding_count": 15,
+        "repo_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server",
+        "finding_count": 16,
         "summary": {
           "by_severity": {
-            "info": 1,
+            "info": 2,
             "error": 14
           },
           "by_rule": {
@@ -128,7 +173,8 @@
             "QNX8-EPOLL-002": 6,
             "QNX8-PRCTL-018": 3,
             "QNX8-QNXSOURCE-031": 1,
-            "QNX8-SOCK-001": 1
+            "QNX8-SOCK-001": 1,
+            "QNX8-SYSLOG-036": 1
           }
         },
         "findings": [
@@ -161,6 +207,16 @@
             "category": "scheduling",
             "title": "prctl() is Linux-only (thread naming, death signals, capabilities)",
             "qnx8_fix": "PR_SET_NAME -> pthread_setname_np(pthread_self(), name) (visible in pidin); capabilities -> procmgr_ability(); PR_SET_PDEATHSIG -> monitor the parent explicitly (e.g. a channel connection or pulse on exit)."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 27,
+            "snippet": "#include <syslog.h>",
+            "rule_id": "QNX8-SYSLOG-036",
+            "severity": "info",
+            "category": "build-system",
+            "title": "syslog() works on QNX 8.0, but slog2 is the native system log",
+            "qnx8_fix": "Keep syslog() if portability matters. For QNX-native logs, register a buffer set once with slog2_register() and log with slog2f()/slog2c(); link -lslog2 (QNX8-SLOG2-008). Map LOG_ERR -> SLOG2_ERROR, LOG_WARNING -> SLOG2_WARNING, LOG_INFO -> SLOG2_INFO, LOG_DEBUG -> SLOG2_DEBUG1."
           },
           {
             "file": "ring_server.c",
@@ -301,7 +357,7 @@
       "is_error": false,
       "response": {
         "query": "epoll_create1",
-        "rule_count": 35,
+        "rule_count": 36,
         "match_count": 1,
         "matches": [
           {
@@ -342,7 +398,7 @@
       "is_error": false,
       "response": {
         "query": "sched_setaffinity",
-        "rule_count": 35,
+        "rule_count": 36,
         "match_count": 1,
         "matches": [
           {
@@ -385,7 +441,7 @@
       "is_error": false,
       "response": {
         "query": "undefined reference to `socket'",
-        "rule_count": 35,
+        "rule_count": 36,
         "match_count": 1,
         "matches": [
           {
@@ -421,7 +477,7 @@
     {
       "tool": "qnx_compile",
       "arguments": {
-        "project_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server",
+        "project_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server",
         "clean_first": true
       },
       "is_error": false,
@@ -471,7 +527,7 @@
             "match_strings": false
           }
         ],
-        "project_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server",
+        "project_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server",
         "arch": "x86_64",
         "artifacts": [],
         "next_step": "Apply the qnx8_fix of each porting hint, then call qnx_compile again."
@@ -480,7 +536,7 @@
     {
       "tool": "qnx_compile",
       "arguments": {
-        "project_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server",
+        "project_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server",
         "clean_first": true
       },
       "is_error": false,
@@ -488,7 +544,7 @@
         "ok": false,
         "returncode": 2,
         "stdout": "qcc -Vgcc_ntox86_64 -O2 -Wall ring_server.c -o ring_server\n",
-        "stderr": "/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/fileh0uOkq_qcc_2519509/ring_server.o: in function `rx_thread':\nring_server.c:(.text+0xc9): undefined reference to `recv'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text+0x10e): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text+0x153): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/fileh0uOkq_qcc_2519509/ring_server.o: in function `main':\nring_server.c:(.text.startup+0x188): undefined reference to `slog2_register'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x1cd): undefined reference to `socket'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x217): undefined reference to `bind'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x234): undefined reference to `getsockname'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x312): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x323): undefined reference to `socket'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x390): undefined reference to `sendto'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x3c3): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x44b): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x4a0): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x52d): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x598): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/fileh0uOkq_qcc_2519509/ring_server.o:ring_server.c:(.text.startup+0x606): more undefined references to `slog2f' follow\nmake: *** [Makefile:11: ring_server] Error 1\n",
+        "stderr": "/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/file1KiIKt_qcc_2547365/ring_server.o: in function `rx_thread':\nring_server.c:(.text+0xe1): undefined reference to `recv'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text+0x126): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text+0x163): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text+0x1b2): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/file1KiIKt_qcc_2547365/ring_server.o: in function `main':\nring_server.c:(.text.startup+0x18c): undefined reference to `slog2_register'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x1b9): undefined reference to `socket'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x203): undefined reference to `bind'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x220): undefined reference to `getsockname'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x30a): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x31b): undefined reference to `socket'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x388): undefined reference to `sendto'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x3bb): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x465): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x4f2): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x55d): undefined reference to `slog2f'\n/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: ring_server.c:(.text.startup+0x5cb): undefined reference to `slog2f'\nmake: *** [Makefile:11: ring_server] Error 1\n",
         "diagnostics": [
           {
             "file": "ring_server.c",
@@ -557,16 +613,18 @@
               "logging",
               "slog2info",
               "-lslog2",
-              "linker"
+              "linker",
+              "slog2f",
+              "slog2_register"
             ],
             "example": "",
             "diag_example": "main.c:(.text+0x51): undefined reference to `slog2_register'",
-            "fix_snippet": "LDLIBS += -lslog2",
+            "fix_snippet": "# Makefile\nLDLIBS += -lslog2\n# CMake\ntarget_link_libraries(myapp PRIVATE slog2)",
             "docs": "",
             "match_strings": false
           }
         ],
-        "project_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server",
+        "project_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server",
         "arch": "x86_64",
         "artifacts": [],
         "next_step": "Apply the qnx8_fix of each porting hint, then call qnx_compile again."
@@ -575,7 +633,7 @@
     {
       "tool": "qnx_compile",
       "arguments": {
-        "project_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server",
+        "project_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server",
         "clean_first": true
       },
       "is_error": false,
@@ -588,11 +646,11 @@
         "error_count": 0,
         "warning_count": 0,
         "porting_hints": [],
-        "project_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server",
+        "project_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server",
         "arch": "x86_64",
         "artifacts": [
           {
-            "path": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server/ring_server",
+            "path": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server/ring_server",
             "qnx_elf": true,
             "machine": "x86_64",
             "type": "DYN",
@@ -606,11 +664,11 @@
     {
       "tool": "qnx_port_audit",
       "arguments": {
-        "repo_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server"
+        "repo_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server"
       },
       "is_error": false,
       "response": {
-        "repo_dir": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server",
+        "repo_dir": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server",
         "finding_count": 0,
         "summary": {
           "by_severity": {},
@@ -623,7 +681,7 @@
     {
       "tool": "qnx_deploy_and_run",
       "arguments": {
-        "local_binary": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server/ring_server",
+        "local_binary": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server/ring_server",
         "args": [
           "-n",
           "5",
@@ -639,7 +697,7 @@
           "ok": true,
           "reason": "QNX ELF for x86_64",
           "elf": {
-            "path": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server/ring_server",
+            "path": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server/ring_server",
             "class": "ELF64",
             "endianness": "little",
             "type": "DYN",
@@ -653,13 +711,13 @@
             ],
             "is_qnx": true,
             "is_linux": false,
-            "file_description": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=d369a44ea5b7b7eba8b332eca7b0898f, with debug_info, not stripped"
+            "file_description": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=b97712ef67a02a3cb57473ecdb067646, with debug_info, not stripped"
           }
         },
         "stage": "exec",
         "ok": true,
         "returncode": 0,
-        "stdout": "ring_server on QNX: port=45762 runmask=0x1 sent=5 received=5 OK\n",
+        "stdout": "ring_server on QNX: port=31555 runmask=0x1 sent=5 received=5 OK\n",
         "stderr": "",
         "transport_error": false
       }
@@ -667,7 +725,7 @@
     {
       "tool": "qnx_deploy_and_run",
       "arguments": {
-        "local_binary": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server/ring_server",
+        "local_binary": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server/ring_server",
         "background": true,
         "args": [
           "-n",
@@ -686,7 +744,7 @@
           "ok": true,
           "reason": "QNX ELF for x86_64",
           "elf": {
-            "path": "/tmp/qnx-mcp-demo-2slhnzm8/ring_server/ring_server",
+            "path": "/tmp/qnx-mcp-demo-l8_i96sy/ring_server/ring_server",
             "class": "ELF64",
             "endianness": "little",
             "type": "DYN",
@@ -700,24 +758,24 @@
             ],
             "is_qnx": true,
             "is_linux": false,
-            "file_description": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=d369a44ea5b7b7eba8b332eca7b0898f, with debug_info, not stripped"
+            "file_description": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=b97712ef67a02a3cb57473ecdb067646, with debug_info, not stripped"
           }
         },
         "stage": "spawn",
         "ok": true,
         "returncode": 0,
-        "stdout": "__QNXMCP_PID__=42864661\n",
+        "stdout": "__QNXMCP_PID__=51568661\n",
         "stderr": "",
         "transport_error": false,
         "background": true,
-        "pid": 42864661,
+        "pid": 51568661,
         "output_file": "/data/qnx-mcp/ring_server.out"
       }
     },
     {
       "tool": "qnx_inspect_pidin",
       "arguments": {
-        "pid": 42864661
+        "pid": 51568661
       },
       "is_error": false,
       "response": {
@@ -733,24 +791,39 @@
         },
         "threads": [
           {
-            "pid": 42864661,
+            "pid": 51568661,
             "tid": 1,
             "name": "ring_server",
+            "thread_name": "ring_main",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "NANOSLEEP",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
-            "pid": 42864661,
+            "pid": 51568661,
             "tid": 2,
             "name": "ring_server",
+            "thread_name": "ring_rx",
             "priority": "15r",
             "priority_num": 15,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0
+            ]
           }
         ]
       }
@@ -768,149 +841,1010 @@
         "parsed_count": 13,
         "entries": [
           {
-            "timestamp": "Dec 01 20:53:59.448",
+            "timestamp": "Dec 02 01:04:53.565",
             "buffer_set": "ring_server",
-            "pid": 42737685,
+            "pid": 51441685,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 1,
-            "message": "ring_server: started pid=42737685 port=45762 runmask=0x1 count=5",
+            "message": "ring_server: started pid=51441685 port=31555 runmask=0x1 count=5",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:53:59.451",
+            "timestamp": "Dec 02 01:04:53.598",
             "buffer_set": "ring_server",
-            "pid": 42737685,
+            "pid": 51441685,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 2,
             "message": "ring_server: rx #1 'ring 0'",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:53:59.503",
+            "timestamp": "Dec 02 01:04:53.641",
             "buffer_set": "ring_server",
-            "pid": 42737685,
+            "pid": 51441685,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 2,
             "message": "ring_server: rx #2 'ring 1'",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:53:59.554",
+            "timestamp": "Dec 02 01:04:53.694",
             "buffer_set": "ring_server",
-            "pid": 42737685,
+            "pid": 51441685,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 2,
             "message": "ring_server: rx #3 'ring 2'",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:53:59.606",
+            "timestamp": "Dec 02 01:04:53.745",
             "buffer_set": "ring_server",
-            "pid": 42737685,
+            "pid": 51441685,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 2,
             "message": "ring_server: rx #4 'ring 3'",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:53:59.659",
+            "timestamp": "Dec 02 01:04:53.797",
             "buffer_set": "ring_server",
-            "pid": 42737685,
+            "pid": 51441685,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 2,
             "message": "ring_server: rx #5 'ring 4'",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:53:59.714",
+            "timestamp": "Dec 02 01:04:53.868",
             "buffer_set": "ring_server",
-            "pid": 42737685,
+            "pid": 51441685,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 4,
             "message": "ring_server: done sent=5 received=5",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:54:03.451",
+            "timestamp": "Dec 02 01:04:57.802",
             "buffer_set": "ring_server",
-            "pid": 42864661,
+            "pid": 51568661,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 1,
-            "message": "ring_server: started pid=42864661 port=49512 runmask=0x1 count=3",
+            "message": "ring_server: started pid=51568661 port=57892 runmask=0x1 count=3",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:54:03.455",
+            "timestamp": "Dec 02 01:04:57.805",
             "buffer_set": "ring_server",
-            "pid": 42864661,
+            "pid": 51568661,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 2,
             "message": "ring_server: rx #1 'ring 0'",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:54:03.657",
+            "timestamp": "Dec 02 01:04:58.007",
             "buffer_set": "ring_server",
-            "pid": 42864661,
+            "pid": 51568661,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 2,
             "message": "ring_server: rx #2 'ring 1'",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:54:03.858",
+            "timestamp": "Dec 02 01:04:58.209",
             "buffer_set": "ring_server",
-            "pid": 42864661,
+            "pid": 51568661,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 2,
             "message": "ring_server: rx #3 'ring 2'",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:54:04.059",
+            "timestamp": "Dec 02 01:04:58.410",
             "buffer_set": "ring_server",
-            "pid": 42864661,
+            "pid": 51568661,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 3,
             "message": "ring_server: holding 5000 ms for inspection",
             "parsed": true
           },
           {
-            "timestamp": "Dec 01 20:54:09.067",
+            "timestamp": "Dec 02 01:05:03.415",
             "buffer_set": "ring_server",
-            "pid": 42864661,
+            "pid": 51568661,
             "buffer": "ring",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 4,
             "message": "ring_server: done sent=3 received=3",
             "parsed": true
           }
         ]
+      }
+    },
+    {
+      "tool": "qnx_capture_trace",
+      "arguments": {
+        "command": "/data/qnx-mcp/ring_server -n 5 -i 50",
+        "duration_s": 2,
+        "focus": "ring_server"
+      },
+      "is_error": false,
+      "response": {
+        "command": "/data/qnx-mcp/ring_server -n 5 -i 50",
+        "duration_s": 2,
+        "command_exit_code": 0,
+        "command_output": "ring_server on QNX: port=41922 runmask=0x1 sent=5 received=5 OK",
+        "tracelogger_log": "",
+        "remote_kev": "/data/qnx-mcp/qnxmcp_trace.kev",
+        "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported (QNX non-commercial license: no comparative performance benchmarks).",
+        "local_kev": "/root/.cache/qnx-mcp/traces/trace-20261202-010224.kev",
+        "kev_bytes": 1026474,
+        "decoder": "host traceprinter (QNX SDP 8.0)",
+        "local_traceprinter_output": "/root/.cache/qnx-mcp/traces/trace-20261202-010224.txt",
+        "summary": {
+          "header": {
+            "ver_major": "2",
+            "ver_minor": "01",
+            "cpu_num": "2",
+            "sysname": "QNX",
+            "nodename": "qnxmcp",
+            "sys_release": "8.0.0",
+            "machine": "x86pc",
+            "tracelogger_args": "tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev"
+          },
+          "event_count": 26734,
+          "event_classes": {
+            "THREAD": 11792,
+            "KER_CALL": 4671,
+            "KER_EXIT": 4649,
+            "COMM": 2935,
+            "SYSTEM": 1850,
+            "INTERRUPT": 496,
+            "CONTROL": 199,
+            "PROCESS": 142
+          },
+          "cpus_seen": [
+            0,
+            1
+          ],
+          "process_count": 26,
+          "thread_count": 130,
+          "focus_pids": [
+            51720215
+          ],
+          "thread_state_transitions": {
+            "RUNNING": 4588,
+            "READY": 3696,
+            "INTR": 1164,
+            "RECEIVE": 1096,
+            "REPLY": 826,
+            "TRACEBUFFER": 62,
+            "CONDVAR": 50,
+            "MUTEX": 46,
+            "SEM": 26,
+            "SIGWAITINFO": 20,
+            "MUON_MUTEX": 15,
+            "NANOSLEEP": 11,
+            "JOIN": 7,
+            "SIGSUSPEND": 5,
+            "SEND_NOTIFY": 1
+          },
+          "threads": [
+            {
+              "pid": 51720215,
+              "tid": 1,
+              "process": "data/qnx-mcp/ring_server",
+              "thread_name": "ring_main",
+              "states": {
+                "READY": 144,
+                "RUNNING": 144,
+                "REPLY": 104,
+                "NANOSLEEP": 5,
+                "JOIN": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": true
+            },
+            {
+              "pid": 51720215,
+              "tid": 2,
+              "process": "data/qnx-mcp/ring_server",
+              "thread_name": "ring_rx",
+              "states": {
+                "READY": 30,
+                "RUNNING": 30,
+                "REPLY": 18,
+                "SIGWAITINFO": 6
+              },
+              "priorities_seen": [
+                15
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [
+                {
+                  "mask": "0x1",
+                  "ret": 0
+                }
+              ],
+              "cpus_after_runmask": [
+                0
+              ],
+              "sched_set_calls": [],
+              "focus": true
+            },
+            {
+              "pid": 1,
+              "tid": 4,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "ipi_cpu_1",
+              "states": {
+                "INTR": 336,
+                "READY": 335,
+                "RUNNING": 335
+              },
+              "priorities_seen": [
+                255
+              ],
+              "policies_seen": [
+                "8"
+              ],
+              "cpus_seen": [
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 3,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "ipi_cpu_0",
+              "states": {
+                "RUNNING": 323,
+                "INTR": 323,
+                "READY": 322
+              },
+              "priorities_seen": [
+                255
+              ],
+              "policies_seen": [
+                "8"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 1,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "idle_cpu_0",
+              "states": {
+                "RUNNING": 457,
+                "READY": 457
+              },
+              "priorities_seen": [
+                0
+              ],
+              "policies_seen": [
+                "FIFO"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 2,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "idle_cpu_1",
+              "states": {
+                "READY": 415,
+                "RUNNING": 414
+              },
+              "priorities_seen": [
+                0
+              ],
+              "policies_seen": [
+                "FIFO"
+              ],
+              "cpus_seen": [
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 13,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "proc_pool_thread",
+              "states": {
+                "RUNNING": 397,
+                "RECEIVE": 317,
+                "READY": 88,
+                "MUON_MUTEX": 8,
+                "REPLY": 5
+              },
+              "priorities_seen": [
+                10,
+                11,
+                15,
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [
+                {
+                  "policy": "0",
+                  "priority": 11,
+                  "ret": 0
+                },
+                {
+                  "policy": "0",
+                  "priority": 11,
+                  "ret": 0
+                },
+                {
+                  "policy": "0",
+                  "priority": 11,
+                  "ret": 0
+                }
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 5,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "clock_cpu_0",
+              "states": {
+                "READY": 260,
+                "RUNNING": 260,
+                "INTR": 260
+              },
+              "priorities_seen": [
+                254
+              ],
+              "policies_seen": [
+                "8"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 6,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "clock_cpu_1",
+              "states": {
+                "READY": 215,
+                "RUNNING": 215,
+                "INTR": 214
+              },
+              "priorities_seen": [
+                254
+              ],
+              "policies_seen": [
+                "8"
+              ],
+              "cpus_seen": [
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 12,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "proc_pool_thread",
+              "states": {
+                "RUNNING": 277,
+                "RECEIVE": 232,
+                "READY": 50,
+                "MUON_MUTEX": 5,
+                "REPLY": 1
+              },
+              "priorities_seen": [
+                10,
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51732502,
+              "tid": 1,
+              "process": "proc/boot/sleep",
+              "thread_name": null,
+              "states": {
+                "READY": 132,
+                "RUNNING": 132,
+                "REPLY": 103,
+                "NANOSLEEP": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51740694,
+              "tid": 1,
+              "process": "proc/boot/sleep",
+              "thread_name": null,
+              "states": {
+                "READY": 127,
+                "RUNNING": 127,
+                "REPLY": 99,
+                "NANOSLEEP": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 163853,
+              "tid": 33,
+              "process": "system/bin/io-sock",
+              "thread_name": "iousb_poll_tq",
+              "states": {
+                "READY": 122,
+                "RUNNING": 122,
+                "REPLY": 108,
+                "SEM": 4
+              },
+              "priorities_seen": [
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51683348,
+              "tid": 1,
+              "process": "bin/sh",
+              "thread_name": null,
+              "states": {
+                "READY": 122,
+                "RUNNING": 122,
+                "REPLY": 101,
+                "SIGSUSPEND": 4,
+                "MUON_MUTEX": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51716118,
+              "tid": 1,
+              "process": "proc/boot/sh",
+              "thread_name": null,
+              "states": {
+                "READY": 117,
+                "RUNNING": 117,
+                "REPLY": 72,
+                "SIGSUSPEND": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 282643,
+              "tid": 9,
+              "process": "system/bin/io-usb-otg",
+              "thread_name": "usbdi_resmgr",
+              "states": {
+                "RUNNING": 128,
+                "READY": 71,
+                "RECEIVE": 64,
+                "REPLY": 30,
+                "CONDVAR": 6,
+                "MUTEX": 6,
+                "JOIN": 6
+              },
+              "priorities_seen": [
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51703829,
+              "tid": 1,
+              "process": "system/bin/tracelogger",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 98,
+                "READY": 97,
+                "RECEIVE": 59,
+                "REPLY": 31
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 15,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "proc_pool_thread",
+              "states": {
+                "RUNNING": 136,
+                "RECEIVE": 92,
+                "READY": 50,
+                "REPLY": 2,
+                "MUTEX": 1
+              },
+              "priorities_seen": [
+                10,
+                11,
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [
+                {
+                  "policy": "0",
+                  "priority": 11,
+                  "ret": 0
+                }
+              ],
+              "focus": false
+            },
+            {
+              "pid": 65544,
+              "tid": 15,
+              "process": "proc/boot/devb-eide",
+              "thread_name": "fsys_resmgr",
+              "states": {
+                "RUNNING": 103,
+                "RECEIVE": 62,
+                "READY": 47,
+                "REPLY": 6,
+                "SEM": 2,
+                "CONDVAR": 2,
+                "MUTEX": 2
+              },
+              "priorities_seen": [
+                10,
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51703829,
+              "tid": 3,
+              "process": "system/bin/tracelogger",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 82,
+                "READY": 49,
+                "TRACEBUFFER": 33,
+                "SEM": 2
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 163853,
+              "tid": 15,
+              "process": "system/bin/io-sock",
+              "thread_name": "clock (0)",
+              "states": {
+                "READY": 55,
+                "RUNNING": 55,
+                "RECEIVE": 49
+              },
+              "priorities_seen": [
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 163853,
+              "tid": 20,
+              "process": "system/bin/io-sock",
+              "thread_name": "pf purge",
+              "states": {
+                "READY": 46,
+                "RUNNING": 46,
+                "CONDVAR": 29,
+                "MUTEX": 28
+              },
+              "priorities_seen": [
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 65544,
+              "tid": 2,
+              "process": "proc/boot/devb-eide",
+              "thread_name": "eide_driver_thread",
+              "states": {
+                "READY": 46,
+                "RUNNING": 46,
+                "RECEIVE": 30,
+                "REPLY": 11
+              },
+              "priorities_seen": [
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51703829,
+              "tid": 4,
+              "process": "system/bin/tracelogger",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 65,
+                "READY": 35,
+                "TRACEBUFFER": 29,
+                "SEM": 2
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 143370,
+              "tid": 2,
+              "process": "system/bin/pipe",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 48,
+                "RECEIVE": 43,
+                "READY": 16
+              },
+              "priorities_seen": [
+                10,
+                15
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            }
+          ],
+          "ipc": {
+            "message_kernel_calls": {
+              "MSG_DELIVER_EVENT": 9,
+              "MSG_ERROR": 86,
+              "MSG_INFO": 6,
+              "MSG_READV": 33,
+              "MSG_RECEIVEPULSEV": 180,
+              "MSG_RECEIVEV": 877,
+              "MSG_REGISTER_EVENT": 1,
+              "MSG_REPLYV": 739,
+              "MSG_SENDV": 469,
+              "MSG_SENDVNC": 356,
+              "MSG_SEND_PULSE": 91,
+              "MSG_WRITEV": 1
+            },
+            "comm_events": {
+              "MSG_ERROR": 86,
+              "REC_MESSAGE": 825,
+              "REC_PULSE": 232,
+              "REPLY_MESSAGE": 739,
+              "SIGNAL": 4,
+              "SND_MESSAGE": 825,
+              "SND_PULSE": 91,
+              "SND_PULSE_DIS": 40,
+              "SND_PULSE_EXE": 93
+            },
+            "sends": 825,
+            "receives": 1057,
+            "replies": 739,
+            "pulses": 727
+          },
+          "synchronization": {
+            "sync_kernel_calls": {
+              "SYNC_CONDVAR_SIGNAL": 44,
+              "SYNC_CONDVAR_WAIT": 44,
+              "SYNC_CREATE": 39,
+              "SYNC_MUTEX_LOCK": 3,
+              "SYNC_MUTEX_UNLOCK": 40,
+              "SYNC_RWLOCK": 142,
+              "SYNC_SEM_POST": 26,
+              "SYNC_SEM_WAIT": 25,
+              "SYNC_TYPE_DESTROY": 508
+            },
+            "mutex_block_transitions": 46,
+            "condvar_wait_transitions": 50,
+            "semaphore_wait_transitions": 26,
+            "threads_blocked_on_mutex": [
+              {
+                "thread": "system/bin/io-sock tid 20 (pf purge)",
+                "count": 28
+              },
+              {
+                "thread": "system/bin/io-usb-otg tid 9 (usbdi_resmgr)",
+                "count": 6
+              },
+              {
+                "thread": "system/bin/io-usb-otg tid 10 (io-sock 163853 4)",
+                "count": 6
+              },
+              {
+                "thread": "proc/boot/devb-eide tid 15 (fsys_resmgr)",
+                "count": 2
+              },
+              {
+                "thread": "system/bin/io-sock tid 23 (uma)",
+                "count": 2
+              },
+              {
+                "thread": "/proc/boot/procnto-smp-instr tid 15 (proc_pool_thread)",
+                "count": 1
+              },
+              {
+                "thread": "proc/boot/devb-eide tid 16 (fsys_resmgr)",
+                "count": 1
+              }
+            ]
+          },
+          "advisory_scope": "focus",
+          "advisories": [
+            {
+              "level": "info",
+              "code": "SCHEDULING_CHANGES",
+              "message": "The workload changed scheduling parameters or thread control settings during the trace (SchedSet/ThreadCtl kernel calls): see threads[].runmask_calls / sched_set_calls, and check runmask_cpus, priority and last_cpu with qnx_inspect_pidin."
+            }
+          ],
+          "system_advisories": [
+            {
+              "level": "info",
+              "code": "MUTEX_CONTENTION",
+              "message": "46 transitions into the MUTEX-blocked state across 7 thread(s): system/bin/io-sock tid 20 (pf purge), system/bin/io-usb-otg tid 9 (usbdi_resmgr), system/bin/io-usb-otg tid 10 (io-sock 163853 4), proc/boot/devb-eide tid 15 (fsys_resmgr), system/bin/io-sock tid 23 (uma). QNX mutexes are priority-inheriting by default; keep critical sections short and do not set PTHREAD_PRIO_NONE on mutexes shared between priority levels (rule QNX8-PIMUTEX-030).",
+              "rule_id": "QNX8-PIMUTEX-030"
+            },
+            {
+              "level": "info",
+              "code": "PRIORITY_INHERITANCE_BOOST",
+              "message": "Threads changed priority while other threads were mutex-blocked, which is consistent with priority-inheritance boosts of a mutex owner: /proc/boot/procnto-smp-instr tid 12 (proc_pool_thread) ran at priorities [10, 21]; /proc/boot/procnto-smp-instr tid 13 (proc_pool_thread) ran at priorities [10, 11, 15, 21]; system/bin/pipe tid 2 ran at priorities [10, 15]."
+            },
+            {
+              "level": "info",
+              "code": "SCHEDULING_CHANGES",
+              "message": "The workload changed scheduling parameters or thread control settings during the trace (SchedSet/ThreadCtl kernel calls): see threads[].runmask_calls / sched_set_calls, and check runmask_cpus, priority and last_cpu with qnx_inspect_pidin."
+            }
+          ],
+          "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported (QNX non-commercial license: no comparative performance benchmarks).",
+          "unparsed_lines": 0,
+          "detail_lines": 21424
+        },
+        "ok": true,
+        "remote_kev_removed": true
       }
     }
   ]

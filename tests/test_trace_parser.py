@@ -1,3 +1,4 @@
+import gzip
 import re
 
 from conftest import FIXTURES
@@ -51,3 +52,36 @@ def test_summary_contains_no_timing_or_benchmark_figures():
 def test_empty_trace_yields_warning_advisory():
     s = summarize_traceprinter_text("")
     assert s["event_count"] == 0 and s["advisories"][0]["code"] == "NO_EVENTS"
+
+
+def _ring_server_trace():
+    """Real traceprinter output of samples/linux_port_demo_ported on the reference QNX 8.0 guest."""
+    return gzip.decompress((FIXTURES / "live" / "traceprinter_ring_server.txt.gz").read_bytes()).decode()
+
+
+def test_kernel_calls_are_attributed_to_the_thread_running_on_that_cpu():
+    """ThreadCtl/SchedSet events carry no caller pid/tid; the summary once could not show who pinned itself."""
+    s = summarize_traceprinter_text(_ring_server_trace(), focus="ring_server")
+    threads = {t["thread_name"]: t for t in s["threads"] if t["focus"]}
+    rx = threads["ring_rx"]
+    assert rx["runmask_calls"] == [{"mask": "0x1", "ret": 0}]
+    assert rx["cpus_after_runmask"] == [0]
+    assert set(rx["cpus_seen"]) <= {0, 1} and 0 in rx["cpus_seen"]
+    assert rx["policies_seen"] == ["RR"] and 15 in rx["priorities_seen"]
+    main = threads["ring_main"]
+    assert main["runmask_calls"] == [] and main["cpus_after_runmask"] is None
+
+
+def test_advisories_cover_the_focus_process_and_system_ones_are_info():
+    s = summarize_traceprinter_text(_ring_server_trace(), focus="ring_server")
+    assert s["advisory_scope"] == "focus"
+    assert {a["code"] for a in s["advisories"]} == {"SCHEDULING_CHANGES"}  # ring_rx's runmask call
+    assert s["system_advisories"] and all(a["level"] == "info" for a in s["system_advisories"])
+    unfocused = summarize_traceprinter_text(_ring_server_trace())
+    assert unfocused["advisory_scope"] == "system" and unfocused["system_advisories"] == []
+
+
+def test_payload_and_detail_lines_are_not_unparsed():
+    """A healthy capture once reported thousands of 'unparsed' lines: they were message payloads and details."""
+    s = summarize_traceprinter_text(_ring_server_trace(), focus="ring_server")
+    assert s["unparsed_lines"] <= 5 and s["detail_lines"] > 1000

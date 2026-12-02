@@ -35,7 +35,9 @@ from .porting_kb import (
 )
 from .sdp_runner import host_tool_check, run_in_sdp_env
 from .target_ssh import (
+    PIDIN_FORMAT,
     SLOG2_SEVERITIES,
+    SLOG2INFO_CMD,
     deploy_and_run_binary,
     parse_df_output,
     parse_ifconfig_output,
@@ -58,7 +60,8 @@ INSTRUCTIONS = (
     "Start with qnx_env_check. To port Linux code: qnx_port_audit -> patch -> qnx_compile (read porting_hints) "
     "-> qnx_deploy_and_run -> verify with qnx_inspect_pidin and qnx_read_slog2. QNX 8.0 facts: io-sock needs "
     "-lsocket; epoll/eventfd/signalfd/timerfd do not exist; APS was removed (use priorities, SCHED_SPORADIC, "
-    "runmasks via ThreadCtl(_NTO_TCTL_RUNMASK))."
+    "runmasks via ThreadCtl(_NTO_TCTL_RUNMASK)); syslog() works but slog2 (slog2_register + slog2f, -lslog2) "
+    "is the native log. Prefer qnx-mcp tools; do not deploy ad-hoc probe binaries to the guest."
 )
 
 try:
@@ -225,18 +228,21 @@ def qnx_deploy_and_run(
 
 @mcp.tool()
 def qnx_inspect_pidin(
-    process_filter: Annotated[str, Field(max_length=200, description="Case-insensitive substring of the name")] = "",
+    process_filter: Annotated[
+        str, Field(max_length=200, description="Case-insensitive substring of the process or thread name")
+    ] = "",
     pid: Annotated[int | None, Field(ge=1)] = None,
 ) -> dict[str, Any]:
-    """Run `pidin` on the QNX 8.0 target and return threads as JSON (pid, tid, name, priority, policy, state,
-    blocked_on) plus a state histogram."""
-    res = ssh_exec(CFG, "pidin -F '%a %b %N %p %J %B'")
+    """Run `pidin` on the QNX 8.0 target and return threads as JSON: pid, tid, process name, thread_name,
+    priority, policy, state, last_cpu, blocked_on, runmask / inherit_mask (hex) and runmask_cpus, plus a state
+    histogram."""
+    res = ssh_exec(CFG, f"pidin -F '{PIDIN_FORMAT}'")
     if not res["ok"]:
         return {"ok": False, "stderr": res["stderr"], "returncode": res["returncode"]}
     rows = parse_pidin_output(res["stdout"])
     if process_filter:
         pf = process_filter.lower()
-        rows = [r for r in rows if pf in r["name"].lower()]
+        rows = [r for r in rows if pf in r["name"].lower() or pf in (r["thread_name"] or "").lower()]
     if pid is not None:
         rows = [r for r in rows if r["pid"] == pid]
     return {"ok": True, "count": len(rows), "summary": summarize_threads(rows), "threads": rows}
@@ -250,17 +256,17 @@ def qnx_read_slog2(
     contains: Annotated[str, Field(max_length=200, description="Substring the message must contain")] = "",
     keep_unknown_severity: Annotated[
         bool,
-        Field(description="With min_severity: keep entries whose severity slog2info did not print (default true)"),
+        Field(description="Fallback for lines without a severity: keep them under min_severity (default true)"),
     ] = True,
 ) -> dict[str, Any]:
-    """Read `slog2info` on the QNX 8.0 target and return structured entries
+    """Read `slog2info -S` on the QNX 8.0 target and return structured entries
     (timestamp, buffer_set, pid, buffer, severity, code, message).
 
-    Some slog2info layouts print no severity at all. With `min_severity`, such entries are kept (severity null)
-    and counted in `unknown_severity_count`, instead of being filtered out; pass keep_unknown_severity=false
-    to drop them."""
+    `-S` makes slog2info print each line's severity, so `min_severity` filters on it. A line that still has no
+    severity (e.g. a slog2info that ignores -S) is kept and counted in `unknown_severity_count`; with
+    keep_unknown_severity=false it is dropped and counted in `dropped_unknown_severity_count`."""
     window = tail if not (buffer_filter or min_severity or contains) else min(20000, tail * 50)
-    res = ssh_exec(CFG, f"slog2info 2>&1 | tail -n {int(window)}", timeout_s=30)
+    res = ssh_exec(CFG, f"{SLOG2INFO_CMD} 2>&1 | tail -n {int(window)}", timeout_s=30)
     if not res["ok"]:
         return {"ok": False, "entries": [], "stderr": res["stderr"], "returncode": res["returncode"]}
     entries = parse_slog2info_output(res["stdout"])
@@ -269,16 +275,19 @@ def qnx_read_slog2(
         entries = [
             e for e in entries if e.get("parsed") and (bf in e["buffer_set"].lower() or bf in e["buffer"].lower())
         ]
+    if contains:
+        entries = [e for e in entries if contains.lower() in (e.get("message") or e.get("raw", "")).lower()]
+    dropped_unknown = 0
     if min_severity:
         lvl = SLOG2_SEVERITIES.index(min_severity)
+        if not keep_unknown_severity:
+            dropped_unknown = sum(1 for e in entries if e.get("severity_level") is None)
         entries = [
             e
             for e in entries
             if (e.get("severity_level") is None and keep_unknown_severity)
             or (e.get("severity_level") is not None and e["severity_level"] <= lvl)
         ]
-    if contains:
-        entries = [e for e in entries if contains.lower() in (e.get("message") or e.get("raw", "")).lower()]
     entries = entries[-tail:]
     out: dict[str, Any] = {
         "ok": True,
@@ -289,9 +298,11 @@ def qnx_read_slog2(
     if min_severity:
         unknown = sum(1 for e in entries if e.get("severity_level") is None)
         out["unknown_severity_count"] = unknown
+        if not keep_unknown_severity:
+            out["dropped_unknown_severity_count"] = dropped_unknown
         if unknown:
             out["note"] = (
-                f"{unknown} entries have no severity in this slog2info output; they were kept rather than "
+                f"{unknown} entries were printed without a severity; they were kept rather than "
                 f"filtered by min_severity={min_severity} (keep_unknown_severity=false drops them)"
             )
     return out
@@ -338,7 +349,9 @@ def qnx_capture_trace(
 ) -> dict[str, Any]:
     """Run `command` on the QNX 8.0 target under `tracelogger`, pull the .kev to the host, decode it with
     `traceprinter`, and return a STRUCTURAL scheduling summary: thread-state transition counts, IPC message/pulse
-    counts, mutex/condvar blocking and priority-inheritance advisories. No timing/benchmark figures are reported."""
+    counts, mutex/condvar blocking; per thread the CPUs, policies and priorities seen plus its runmask
+    (ThreadCtl) and SchedSet calls. `advisories` cover the focus process; other processes' go to
+    `system_advisories` (info). The .kev is removed from the target afterwards. No timing/benchmark figures."""
     if "\x00" in command:
         raise ValueError("command contains NUL byte")
     remote_kev = f"{CFG.remote_workdir}/qnxmcp_trace.kev"
@@ -370,10 +383,29 @@ def qnx_capture_trace(
     local_kev = cache / f"trace-{stamp}.kev"
     dl = ssh_download(CFG, remote_kev, local_kev)
     if not dl["ok"]:
-        return {**result, "ok": False, "error": f"could not download .kev: {dl['stderr']}"}
+        removed = _remove_remote_kev(remote_kev)
+        return {
+            **result,
+            "ok": False,
+            "remote_kev_removed": removed,
+            "error": f"could not download .kev: {dl['stderr']}",
+        }
     result["local_kev"] = str(local_kev)
     result["kev_bytes"] = dl["bytes"]
+    try:
+        out = _decode_trace(result, local_kev, remote_kev, focus or _program_name(command))
+    finally:
+        removed = _remove_remote_kev(remote_kev)
+    out["remote_kev_removed"] = removed
+    return out
 
+
+def _remove_remote_kev(remote_kev: str) -> bool:
+    """The .kev is large and /data on the guest is small: delete it once it has been pulled and decoded."""
+    return bool(ssh_exec(CFG, f"rm -f {shlex.quote(remote_kev)}", timeout_s=15).get("ok"))
+
+
+def _decode_trace(result: dict[str, Any], local_kev: Path, remote_kev: str, focus: str | None) -> dict[str, Any]:
     local_txt = local_kev.with_suffix(".txt")
     tp = run_in_sdp_env(
         CFG, f"traceprinter -f {shlex.quote(str(local_kev))} > {shlex.quote(str(local_txt))}", timeout_s=120
@@ -393,7 +425,7 @@ def qnx_capture_trace(
         local_txt.write_text(text)
         result["decoder"] = "target traceprinter"
     result["local_traceprinter_output"] = str(local_txt)
-    result["summary"] = summarize_traceprinter_text(text, focus=focus or _program_name(command))
+    result["summary"] = summarize_traceprinter_text(text, focus=focus)
     result["ok"] = True
     return result
 
@@ -427,11 +459,24 @@ def _qemu_processes(port: int) -> list[dict]:
     return procs
 
 
+def _scope_qemu(procs: list[dict]) -> tuple[list[dict], list[int]]:
+    """Full detail for the QEMU that forwards the configured SSH port; only the SSH ports of any other VM.
+
+    Other QEMU processes on the host belong to other projects: their command lines and directories are not
+    ours to report, but their ports help diagnose a VM that forwards a different port than configured.
+    """
+    ours = [p for p in procs if p["serves_configured_port"]]
+    others = sorted({port for p in procs if not p["serves_configured_port"] for port in p["ssh_forward_ports"]})
+    return ours, others
+
+
 @mcp.tool()
 def qnx_qemu_status() -> dict[str, Any]:
-    """Health of the QNX 8.0 QEMU target: host QEMU processes and SSH port forwards, SSH reachability,
-    `uname -a`, /data free space, `ifconfig` io-sock interfaces and whether io-sock is running."""
-    qemu = _qemu_processes(CFG.target_port)
+    """Health of the QNX 8.0 QEMU target: the QEMU process that forwards the configured SSH port (other VMs on
+    the host are reported only as `other_qemu_ssh_ports`), SSH reachability, `uname -a`, /data free space,
+    `ifconfig` io-sock interfaces and whether io-sock is running."""
+    qemu, other_ports = _scope_qemu(_qemu_processes(CFG.target_port))
+    vm_dir = CFG.vm_dir or next((Path(p["cwd"]) for p in qemu if p.get("cwd")), None)
     probe = (
         "echo __QNXMCP_UNAME__; uname -a; "
         "echo __QNXMCP_DF__; df -h /data 2>/dev/null || df /data; "
@@ -442,14 +487,16 @@ def qnx_qemu_status() -> dict[str, Any]:
     out: dict[str, Any] = {
         "endpoint": CFG.endpoint,
         "host_qemu_processes": qemu,
-        "vm_dir": str(CFG.vm_dir) if CFG.vm_dir else None,
+        "other_qemu_ssh_ports": other_ports,
+        "vm_dir": str(vm_dir) if vm_dir else None,
         "ssh_reachable": res["ok"],
     }
     if not res["ok"]:
         out["ssh_error"] = res["stderr"][-1000:]
         out["hint"] = ssh_auth_hint(CFG, res["stderr"]) or (
-            "No QEMU process forwards this port; boot the VM (scripts/bootstrap_qnx_qemu.sh) "
-            if not any(p["serves_configured_port"] for p in qemu)
+            "No QEMU process forwards this port; boot the VM (scripts/bootstrap_qnx_qemu.sh)"
+            + (f" or set QNX_SSH_PORT if your VM forwards one of {other_ports}" if other_ports else "")
+            if not qemu
             else "QEMU is running but SSH failed: check sshd in the guest and the authorized key."
         )
         return out
@@ -494,21 +541,27 @@ Follow this loop and do not skip verification:
 
 1. `qnx_env_check` — confirm `summary.ready` is true (SDP 8.0 on host, QNX 8.0 target reachable).
 2. `qnx_port_audit(repo_dir="{project_dir}")` — list every finding with file:line. Group by rule_id.
-3. For each rule you are unsure about, call `qnx_lookup_porting_rule` with the API name.
+2b. Before patching, `qnx_compile(project_dir="{project_dir}")` once on the UNMODIFIED project. It is expected
+   to fail: note which real qcc/linker `diagnostics[].rule_ids` it reports and how they match the audit.
+3. For each rule you are unsure about, call `qnx_lookup_porting_rule` with the API name (it also answers
+   "does QNX 8.0 have X?" questions: do not write probe programs or deploy them to the target to find out).
 4. Patch the code with QNX 8.0-correct replacements. Keep Linux behaviour behind `#ifdef __linux__`
    and add `#elif defined(__QNX__)` branches. Key QNX 8.0 rules:
    - epoll/eventfd/signalfd/timerfd -> poll()/self-pipe/sigwaitinfo()/timer_create()+SIGEV_PULSE
    - sched_setaffinity/cpu_set_t -> ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask)
    - Adaptive Partitioning (APS) is REMOVED in QNX 8.0 -> priorities, SCHED_SPORADIC, runmasks
    - sockets need `-lsocket` (io-sock); slog2 needs `-lslog2`; add -D_QNX_SOURCE
+   - syslog()/printf diagnostics -> slog2_register + slog2f, link -lslog2 (QNX's native log, read by
+     `qnx_read_slog2`)
    - compile with `qcc -Vgcc_nto{arch}`
 5. `qnx_compile(project_dir="{project_dir}")` — if it fails, read `diagnostics[].rule_ids` and `porting_hints`,
    fix, and repeat until `ok` is true. Use `artifacts[]` to find the produced QNX ELF.
 6. `qnx_deploy_and_run(local_binary=<artifact>{binary_hint})` — check exit code and stdout.
    For long-running programs pass `background=true`.
-7. Verify on target: `qnx_inspect_pidin(process_filter=<program name>)` for thread priorities/states and
-   `qnx_read_slog2(contains=<program name>)` for its log lines. Optionally `qnx_capture_trace` for a structural
-   scheduling summary (never report it as a performance benchmark).
+7. Verify on target: `qnx_inspect_pidin(process_filter=<program name>)` for thread names, priorities, states,
+   last CPU and runmasks, and `qnx_read_slog2(contains=<program name>)` for its log lines. Optionally
+   `qnx_capture_trace` for a structural scheduling summary of the program's threads (CPUs, policies, runmask
+   calls); never report it as a performance benchmark.
 8. Finish with a short report: findings fixed (rule IDs), files changed, compile result, and the live evidence.
 """
 

@@ -122,3 +122,31 @@ def test_linux_demo_input_is_a_working_linux_program(tmp_path):
     assert build.returncode == 0, build.stderr
     run = subprocess.run([str(exe), "-n", "5", "-i", "10"], capture_output=True, text=True, timeout=30)
     assert run.returncode == 0 and "sent=5 received=5 OK" in run.stdout, run.stdout + run.stderr
+
+
+def _responses(capture: Path, tool: str):
+    for step in json.loads(capture.read_text())["transcript"]:
+        if step["tool"] == tool:
+            yield step["response"]
+
+
+@pytest.mark.parametrize("capture", sorted((REPO / "docs" / "captures").glob("*.json")), ids=lambda p: p.name)
+def test_published_captures_describe_no_other_vm(capture):
+    """docs/captures/verify_live_mcp.json once published another project's QEMU command line, directory and ports."""
+    for res in _responses(capture, "qnx_qemu_status"):
+        assert all(p["serves_configured_port"] for p in res.get("host_qemu_processes", []))
+        assert not any(isinstance(p, int) for p in res.get("other_qemu_ssh_ports", []))
+    # Any QEMU command line in a capture must be the configured VM's (it forwards the configured SSH port).
+    for fwd in re.findall(r"hostfwd=tcp:[\d.]*:(\d+)-:22", capture.read_text()):
+        assert int(fwd) == DEFAULT_SSH_PORT
+
+
+def test_capture_redaction_keeps_other_vm_ports_out():
+    import sys
+
+    sys.path.insert(0, str(REPO / "scripts"))
+    from _mcp_harness import redact_for_capture
+
+    out = redact_for_capture({"other_qemu_ssh_ports": [2223, 2224], "vm_dir": "/x"})
+    assert out["vm_dir"] == "/x" and "2223" not in json.dumps(out)
+    assert redact_for_capture({"other_qemu_ssh_ports": []}) == {"other_qemu_ssh_ports": []}

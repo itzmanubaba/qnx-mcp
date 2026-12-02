@@ -212,9 +212,9 @@ PORTING_RULES: list[PortingRule] = [
         explanation="QNX structured logging (slog2_register, slog2f, slog2c) lives in libslog2, not libc.",
         qnx8_fix="Add `-lslog2` to LDLIBS (CMake: target_link_libraries(<tgt> PRIVATE slog2)).",
         diag_pattern=r"undefined reference to [`'\"]?slog2\w*",
-        keywords=("slog2", "logging", "slog2info", "-lslog2", "linker"),
+        keywords=("slog2", "logging", "slog2info", "-lslog2", "linker", "slog2f", "slog2_register"),
         diag_example="main.c:(.text+0x51): undefined reference to `slog2_register'",
-        fix_snippet="LDLIBS += -lslog2",
+        fix_snippet=("# Makefile\nLDLIBS += -lslog2\n# CMake\ntarget_link_libraries(myapp PRIVATE slog2)"),
     ),
     R(
         id="QNX8-REUSEPORT-009",
@@ -707,6 +707,34 @@ PORTING_RULES: list[PortingRule] = [
         keywords=("__linux__", "__qnx__", "__qnxnto__", "ifdef", "preprocessor", "platform guard"),
         example="#ifdef __linux__",
     ),
+    R(
+        id="QNX8-SYSLOG-036",
+        title="syslog() works on QNX 8.0, but slog2 is the native system log",
+        category="build-system",
+        severity="info",
+        explanation=(
+            "QNX OS 8.0's libc provides openlog()/syslog(), so Linux logging code compiles and runs unchanged; on "
+            "the reference QNX 8.0 image its lines reach slogger2 with a syslog-style text prefix. QNX's native "
+            "facility is slog2: per-process buffer sets, real severities (slog2info -S, qnx_read_slog2 "
+            "min_severity), verbosity control and no text formatting on the hot path."
+        ),
+        qnx8_fix=(
+            "Keep syslog() if portability matters. For QNX-native logs, register a buffer set once with "
+            "slog2_register() and log with slog2f()/slog2c(); link -lslog2 (QNX8-SLOG2-008). Map LOG_ERR -> "
+            "SLOG2_ERROR, LOG_WARNING -> SLOG2_WARNING, LOG_INFO -> SLOG2_INFO, LOG_DEBUG -> SLOG2_DEBUG1."
+        ),
+        source_pattern=r"^\s*#\s*include\s*<syslog\.h>",
+        keywords=("syslog", "openlog", "vsyslog", "logging", "slog2", "slog2f", "slog2_register", "slogger2"),
+        example="#include <syslog.h>",
+        fix_snippet=(
+            "#include <sys/slog2.h>\n"
+            "static slog2_buffer_t g_log;\n"
+            'slog2_buffer_set_config_t cfg = {.num_buffers = 1, .buffer_set_name = "myapp",\n'
+            '    .verbosity_level = SLOG2_INFO, .buffer_config = {{.buffer_name = "main", .num_pages = 4}}};\n'
+            'if (slog2_register(&cfg, &g_log, 0) == -1) perror("slog2_register");\n'
+            'slog2f(g_log, 0, SLOG2_INFO, "started pid=%d", getpid());  /* link with -lslog2 */'
+        ),
+    ),
 ]
 
 _RULES_BY_ID: dict[str, PortingRule] = {r.id: r for r in PORTING_RULES}
@@ -976,6 +1004,40 @@ def non_qnx_branch_lines(lines: list[str]) -> list[bool]:
     return out
 
 
+def qnx_guarded_chain_lines(lines: list[str]) -> set[int]:
+    """0-based indices of the ``#if``/``#ifdef``/``#ifndef``/``#elif`` lines of every preprocessor chain that already
+    has a branch QNX compiles explicitly (``#elif defined(__QNX__)``, ``#ifdef __QNXNTO__``, ...)."""
+    stack: list[dict] = []
+    out: set[int] = set()
+    for i, line in enumerate(lines):
+        m = _PP_DIRECTIVE_RE.match(line)
+        if not m:
+            continue
+        kind, rest = m.group(1), m.group(2).split("//")[0].strip().rstrip("\\").strip()
+        if kind in ("if", "ifdef", "ifndef"):
+            if kind == "ifdef":
+                cls = _classify_test(rest)
+            elif kind == "ifndef":
+                cls = _classify_test("!" + rest)
+            else:
+                cls = _classify_condition(rest)
+            stack.append({"lines": [i], "qnx": cls == _TAKEN})
+        elif not stack:
+            continue
+        elif kind == "elif":
+            stack[-1]["lines"].append(i)
+            stack[-1]["qnx"] |= _classify_condition(rest) == _TAKEN
+        elif kind == "endif":
+            chain = stack.pop()
+            if chain["qnx"]:
+                out.update(chain["lines"])
+    return out
+
+
+#: Rules about a whole #if chain, silenced when that chain already has an explicit QNX branch.
+_CHAIN_RULES = {"QNX8-LINUXGUARD-035"}
+
+
 def _finding(rule: PortingRule, file: str, line: int, snippet: str) -> dict:
     return {
         "file": file,
@@ -999,7 +1061,8 @@ def audit_directory(repo_dir: Path) -> list[dict]:
     Code in a branch QNX never compiles (``#ifdef __linux__``, the ``#else`` of
     ``#ifdef __QNX__``, ...) is still reported, but as ``info`` with
     ``not_compiled_on_qnx: true`` and its ``original_severity``, and it does not
-    count as socket/slog2 use for the link checks.
+    count as socket/slog2 use for the link checks. ``QNX8-LINUXGUARD-035`` is not
+    reported for an ``#if`` chain that already has an explicit QNX branch.
     """
     repo_dir = Path(repo_dir)
     findings: list[dict] = []
@@ -1023,6 +1086,7 @@ def audit_directory(repo_dir: Path) -> list[dict]:
         raw_lines = raw.splitlines()
         text_lines = text.splitlines()
         not_on_qnx = non_qnx_branch_lines(text_lines) if kind == "source" else [False] * len(text_lines)
+        qnx_chains = qnx_guarded_chain_lines(text_lines) if kind == "source" else set()
         for lineno, line in enumerate(text_lines, start=1):
             if not line.strip():
                 continue
@@ -1032,6 +1096,8 @@ def audit_directory(repo_dir: Path) -> list[dict]:
                 if not rule.source_pattern or kind not in rule.applies_to:
                     continue
                 if re.search(rule.source_pattern, line if rule.match_strings else code_line):
+                    if rule.id in _CHAIN_RULES and lineno - 1 in qnx_chains:
+                        continue  # this #ifdef __linux__ already has an #elif defined(__QNX__) branch
                     f = _finding(rule, rel, lineno, shown)
                     if not_on_qnx[lineno - 1]:
                         # e.g. the Linux path a port keeps under #ifdef __linux__: QNX never compiles it.

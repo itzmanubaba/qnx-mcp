@@ -1,6 +1,6 @@
 {
   "script": "demo_port_loop_offline",
-  "captured_at": "2026-12-01T20:50:39+0000",
+  "captured_at": "2026-12-02T01:02:34+0000",
   "results": [
     {
       "step": "flags <sys/epoll.h> / epoll_create1",
@@ -42,15 +42,15 @@
     {
       "tool": "qnx_port_audit",
       "arguments": {
-        "repo_dir": "/tmp/qnx-mcp-demo-y8fy5thw/ring_server"
+        "repo_dir": "/tmp/qnx-mcp-demo-2l6stzi7/ring_server"
       },
       "is_error": false,
       "response": {
-        "repo_dir": "/tmp/qnx-mcp-demo-y8fy5thw/ring_server",
-        "finding_count": 15,
+        "repo_dir": "/tmp/qnx-mcp-demo-2l6stzi7/ring_server",
+        "finding_count": 16,
         "summary": {
           "by_severity": {
-            "info": 1,
+            "info": 2,
             "error": 14
           },
           "by_rule": {
@@ -58,7 +58,8 @@
             "QNX8-EPOLL-002": 6,
             "QNX8-PRCTL-018": 3,
             "QNX8-QNXSOURCE-031": 1,
-            "QNX8-SOCK-001": 1
+            "QNX8-SOCK-001": 1,
+            "QNX8-SYSLOG-036": 1
           }
         },
         "findings": [
@@ -91,6 +92,16 @@
             "category": "scheduling",
             "title": "prctl() is Linux-only (thread naming, death signals, capabilities)",
             "qnx8_fix": "PR_SET_NAME -> pthread_setname_np(pthread_self(), name) (visible in pidin); capabilities -> procmgr_ability(); PR_SET_PDEATHSIG -> monitor the parent explicitly (e.g. a channel connection or pulse on exit)."
+          },
+          {
+            "file": "ring_server.c",
+            "line": 27,
+            "snippet": "#include <syslog.h>",
+            "rule_id": "QNX8-SYSLOG-036",
+            "severity": "info",
+            "category": "build-system",
+            "title": "syslog() works on QNX 8.0, but slog2 is the native system log",
+            "qnx8_fix": "Keep syslog() if portability matters. For QNX-native logs, register a buffer set once with slog2_register() and log with slog2f()/slog2c(); link -lslog2 (QNX8-SLOG2-008). Map LOG_ERR -> SLOG2_ERROR, LOG_WARNING -> SLOG2_WARNING, LOG_INFO -> SLOG2_INFO, LOG_DEBUG -> SLOG2_DEBUG1."
           },
           {
             "file": "ring_server.c",
@@ -231,7 +242,7 @@
       "is_error": false,
       "response": {
         "query": "epoll_create1",
-        "rule_count": 35,
+        "rule_count": 36,
         "match_count": 1,
         "matches": [
           {
@@ -272,7 +283,7 @@
       "is_error": false,
       "response": {
         "query": "sched_setaffinity",
-        "rule_count": 35,
+        "rule_count": 36,
         "match_count": 1,
         "matches": [
           {
@@ -315,7 +326,7 @@
       "is_error": false,
       "response": {
         "query": "undefined reference to `socket'",
-        "rule_count": 35,
+        "rule_count": 36,
         "match_count": 1,
         "matches": [
           {
@@ -351,11 +362,11 @@
     {
       "tool": "qnx_port_audit",
       "arguments": {
-        "repo_dir": "/tmp/qnx-mcp-demo-y8fy5thw/ring_server"
+        "repo_dir": "/tmp/qnx-mcp-demo-2l6stzi7/ring_server"
       },
       "is_error": false,
       "response": {
-        "repo_dir": "/tmp/qnx-mcp-demo-y8fy5thw/ring_server",
+        "repo_dir": "/tmp/qnx-mcp-demo-2l6stzi7/ring_server",
         "finding_count": 0,
         "summary": {
           "by_severity": {},

@@ -30,6 +30,14 @@ class StepFailed(AssertionError):
     pass
 
 
+def redact_for_capture(payload: Any) -> Any:
+    """Captures are published: other projects' VMs on this host are reduced to a count, not their ports."""
+    if isinstance(payload, dict) and payload.get("other_qemu_ssh_ports"):
+        n = len(payload["other_qemu_ssh_ports"])
+        return {**payload, "other_qemu_ssh_ports": [f"<{n} port(s) of other VMs on this host, redacted>"]}
+    return payload
+
+
 class McpHarness:
     def __init__(self, name: str, env: dict[str, str] | None = None):
         self.name = name
@@ -69,7 +77,9 @@ class McpHarness:
         except json.JSONDecodeError:
             payload = {"_text": text}
         is_error = bool(getattr(res, "is_error", False) or getattr(res, "isError", False))
-        self.transcript.append({"tool": tool, "arguments": args or {}, "is_error": is_error, "response": payload})
+        self.transcript.append(
+            {"tool": tool, "arguments": args or {}, "is_error": is_error, "response": redact_for_capture(payload)}
+        )
         if is_error:
             raise StepFailed(f"{tool} returned an MCP error: {text[:500]}")
         return payload

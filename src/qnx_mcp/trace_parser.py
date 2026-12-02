@@ -38,6 +38,9 @@ LICENSE_NOTE = (
 _HEADER_RE = re.compile(r"^\s*(TRACE_[A-Z0-9_]+)::\s*(.*?)\s*$")
 _EVENT_RE = re.compile(r"^t:(?P<t>\S+)\s+CPU:\s*(?P<cpu>\d+)\s+(?P<cls>[A-Z_]+)\s*:\s*(?P<ev>\S+)\s*(?P<rest>.*)$")
 _CONT_RE = re.compile(r"^\s+(?P<k>[A-Za-z_]\w*):(?P<v>.*)$")
+#: Argument detail lines whose key is not a plain identifier (``rmsg[0]:...``, ``itime->nsec(sec):0``); long
+#: keys are printed flush left, so these need not be indented.
+_DETAIL_RE = re.compile(r"^\s*[A-Za-z_][\w\-\>\[\]().]*:")
 _KV_RE = re.compile(r"(\w+):(\"(?:[^\"\\]|\\.)*\"|\S+)")
 
 # Thread events that are lifecycle markers rather than scheduling states.
@@ -45,6 +48,20 @@ _LIFECYCLE = {"CREATE", "DESTROY", "DEAD"}
 # States in which a thread is blocked waiting on synchronisation objects.
 _SYNC_STATES = {"MUTEX", "CONDVAR", "SEM", "JOIN", "INTR"}
 _IPC_STATES = {"SEND", "REPLY", "RECEIVE"}
+#: <sched.h> policy numbers as traceprinter prints them (``policy:2``).
+_POLICIES = {1: "FIFO", 2: "RR", 3: "OTHER", 4: "SPORADIC"}
+#: <sys/neutrino.h>: ThreadCtl(_NTO_TCTL_RUNMASK, (void *)mask) passes the mask itself as the data pointer.
+_NTO_TCTL_RUNMASK = 4
+_MAX_CALLS_PER_THREAD = 20
+
+
+def _signed32(v: int | None) -> int | None:
+    return v - (1 << 32) if v is not None and v >= 1 << 31 and v < 1 << 32 else v
+
+
+def _policy_name(v: str | None) -> str | None:
+    n = _int(v)
+    return _POLICIES.get(n, str(n)) if n is not None else None
 
 
 @dataclass
@@ -60,10 +77,21 @@ def _kv(text: str) -> dict[str, str]:
 
 
 def parse_traceprinter_output(text: str) -> tuple[dict[str, str], list[TraceEvent], int]:
-    """Return (header, events, unparsed_line_count)."""
+    """Return (header, events, unparsed_line_count).
+
+    Indented lines under an event that are not ``key:value`` arguments (message payloads such as
+    ``rmsg[0]:...`` or interrupt details such as ``info->...``) belong to that event and are not counted as
+    unparsed; ``detail_line_count`` reports them. Only lines that fit no known shape are "unparsed".
+    """
+    header, events, unparsed, _ = _parse(text)
+    return header, events, unparsed
+
+
+def _parse(text: str) -> tuple[dict[str, str], list[TraceEvent], int, int]:
     header: dict[str, str] = {}
     events: list[TraceEvent] = []
     unparsed = 0
+    detail = 0
     for line in text.splitlines():
         if (
             not line.strip()
@@ -84,8 +112,11 @@ def parse_traceprinter_output(text: str) -> tuple[dict[str, str], list[TraceEven
         if cm and events:
             events[-1].args[cm.group("k")] = cm.group("v").strip().strip('"')
             continue
+        if events and (line[:1].isspace() or _DETAIL_RE.match(line)):
+            detail += 1
+            continue
         unparsed += 1
-    return header, events, unparsed
+    return header, events, unparsed, detail
 
 
 def _int(v: str | None) -> int | None:
@@ -119,10 +150,23 @@ def summarize_trace(
     thread_names: dict[tuple[int, int], str] = {}
     state_counts: Counter = Counter()
     per_thread: dict[tuple[int, int], dict] = defaultdict(
-        lambda: {"states": Counter(), "priorities": set(), "policies": set(), "events": 0}
+        lambda: {
+            "states": Counter(),
+            "priorities": set(),
+            "policies": set(),
+            "cpus": set(),
+            "kcalls": Counter(),
+            "runmask_calls": [],
+            "cpus_after_runmask": None,
+            "sched_set_calls": [],
+            "events": 0,
+        }
     )
     kcalls: Counter = Counter()
     comm: Counter = Counter()
+    # Kernel-call events carry no pid/tid of the caller: the caller is the thread RUNNING on that CPU.
+    running: dict[int, tuple[int, int]] = {}
+    pending: dict[int, tuple[str, dict]] = {}
 
     for e in events:
         pid, tid = _int(e.args.get("pid")), _int(e.args.get("tid"))
@@ -132,7 +176,33 @@ def summarize_trace(
             elif "PROC" in e.name.upper() or e.cls == "PROCESS":
                 proc_names[pid] = e.args["name"]
         if e.cls == "KER_CALL":
-            kcalls[e.name.split("/")[0]] += 1
+            call = e.name.split("/")[0]
+            kcalls[call] += 1
+            pending.pop(e.cpu, None)
+            caller = running.get(e.cpu)
+            if caller is not None:
+                t = per_thread[caller]
+                t["kcalls"][call] += 1
+                rec = None
+                if call == "THREAD_CTL" and _int(e.args.get("cmd")) == _NTO_TCTL_RUNMASK:
+                    mask = _int(e.args.get("data_p", e.args.get("data")))
+                    rec = {"mask": hex(mask) if mask is not None else None, "ret": None}
+                    target = t["runmask_calls"]
+                    t["cpus_after_runmask"] = set()
+                elif call == "SCHED_SET":
+                    rec = {
+                        "policy": _policy_name(e.args.get("policy")),
+                        "priority": _int(e.args.get("sched_priority")),
+                        "ret": None,
+                    }
+                    target = t["sched_set_calls"]
+                if rec is not None and len(target) < _MAX_CALLS_PER_THREAD:
+                    target.append(rec)
+                    pending[e.cpu] = (call, rec)
+        elif e.cls == "KER_EXIT":
+            p = pending.pop(e.cpu, None)
+            if p and p[0] == e.name.split("/")[0]:
+                p[1]["ret"] = _signed32(_int(e.args.get("ret_val")))
         elif e.cls == "COMM":
             comm[e.name] += 1
         st = _state_of(e)
@@ -142,10 +212,15 @@ def summarize_trace(
             if st not in _LIFECYCLE:
                 state_counts[st] += 1
                 t["states"][st] += 1
+            if st == "RUNNING":
+                running[e.cpu] = (pid, tid)
+                t["cpus"].add(e.cpu)
+                if t["cpus_after_runmask"] is not None:
+                    t["cpus_after_runmask"].add(e.cpu)
             prio = _int(e.args.get("priority"))
             if prio is not None:
                 t["priorities"].add(prio)
-            pol = e.args.get("policy")
+            pol = _policy_name(e.args.get("policy"))
             if pol is not None:
                 t["policies"].add(pol)
 
@@ -170,6 +245,12 @@ def summarize_trace(
                 "thread_name": thread_names.get((pid, tid)),
                 "states": dict(t["states"].most_common()),
                 "priorities_seen": sorted(t["priorities"]),
+                "policies_seen": sorted(t["policies"]),
+                "cpus_seen": sorted(t["cpus"]),
+                "runmask_calls": t["runmask_calls"],
+                # CPUs the thread was dispatched on after its last runmask call (None: it made none).
+                "cpus_after_runmask": sorted(t["cpus_after_runmask"]) if t["cpus_after_runmask"] is not None else None,
+                "sched_set_calls": t["sched_set_calls"],
                 "focus": pid in focus_pids,
             }
         )
@@ -195,7 +276,20 @@ def summarize_trace(
         "threads_blocked_on_mutex": [{"thread": tlabel(k), "count": c} for k, c in mutex_blocked[:10]],
     }
 
-    advisories = build_advisories(per_thread, state_counts, kcalls, tlabel, len(events))
+    if focus_pids:
+        focus_threads = {k: t for k, t in per_thread.items() if k[0] in focus_pids}
+        other_threads = {k: t for k, t in per_thread.items() if k[0] not in focus_pids}
+        advisories = build_advisories(focus_threads, *_counts(focus_threads), tlabel, len(events), scope="focus")
+        system_advisories = [
+            {**a, "level": "info"}
+            for a in build_advisories(other_threads, *_counts(other_threads), tlabel, len(events), scope="system")
+            if a["code"] != "NO_ISSUES"
+        ]
+        scope = "focus"
+    else:
+        advisories = build_advisories(per_thread, state_counts, kcalls, tlabel, len(events), scope="system")
+        system_advisories = []
+        scope = "system"
     return {
         "header": {
             k.replace("TRACE_", "").lower(): v
@@ -222,12 +316,25 @@ def summarize_trace(
         "threads": threads_out,
         "ipc": ipc,
         "synchronization": sync,
+        "advisory_scope": scope,
         "advisories": advisories,
+        "system_advisories": system_advisories,
         "license_note": LICENSE_NOTE,
     }
 
 
-def build_advisories(per_thread, state_counts, kcalls, tlabel, n_events) -> list[dict]:
+def _counts(threads: dict[tuple[int, int], dict]) -> tuple[Counter, Counter]:
+    """State transitions and attributed kernel calls of a subset of threads."""
+    states: Counter = Counter()
+    calls: Counter = Counter()
+    for t in threads.values():
+        states.update(t["states"])
+        calls.update(t["kcalls"])
+    return states, calls
+
+
+def build_advisories(per_thread, state_counts, kcalls, tlabel, n_events, scope: str = "system") -> list[dict]:
+    """Advisories over ``per_thread``: the focus process's threads (scope="focus") or other threads ("system")."""
     adv: list[dict] = []
     if n_events == 0:
         adv.append(
@@ -297,13 +404,14 @@ def build_advisories(per_thread, state_counts, kcalls, tlabel, n_events) -> list
             }
         )
 
-    if any(k.startswith("SCHED_") or k.startswith("THREAD_CTL") for k in kcalls):
+    if any(t["runmask_calls"] or t["sched_set_calls"] for t in per_thread.values()):
         adv.append(
             {
                 "level": "info",
                 "code": "SCHEDULING_CHANGES",
                 "message": "The workload changed scheduling parameters or thread control settings during the trace "
-                "(SchedSet/ThreadCtl kernel calls); verify runmasks and priorities with qnx_inspect_pidin.",
+                "(SchedSet/ThreadCtl kernel calls): see threads[].runmask_calls / sched_set_calls, and check "
+                "runmask_cpus, priority and last_cpu with qnx_inspect_pidin.",
             }
         )
 
@@ -312,14 +420,16 @@ def build_advisories(per_thread, state_counts, kcalls, tlabel, n_events) -> list
             {
                 "level": "info",
                 "code": "NO_ISSUES",
-                "message": "No mutex blocking or priority-inverted send chains were observed in this capture.",
+                "message": "No mutex blocking or priority-inverted send chains were observed"
+                + (" in the focus process." if scope == "focus" else " in this capture."),
             }
         )
     return adv
 
 
 def summarize_traceprinter_text(text: str, focus: str | None = None) -> dict:
-    header, events, unparsed = parse_traceprinter_output(text)
+    header, events, unparsed, detail = _parse(text)
     summary = summarize_trace(header, events, focus=focus)
     summary["unparsed_lines"] = unparsed
+    summary["detail_lines"] = detail
     return summary

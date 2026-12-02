@@ -196,30 +196,120 @@ def ssh_download(cfg: QnxMcpConfig, remote_path: str, local_path: Path, timeout_
 
 _POLICY = {"f": "FIFO", "r": "RR", "o": "OTHER", "s": "SPORADIC"}
 
+#: Columns: pid, tid, process name, thread name, priority+policy, state, last CPU, blocked-on; then
+#: ``%i`` prints the runmask and inherit mask on two tab-indented lines under each thread.
+PIDIN_FORMAT = "%a %b %N %h %p %J %l %B %i"
+#: pidin prints this as the last CPU of a thread that has no last CPU recorded.
+_PIDIN_NO_CPU = 65535
+_PIDIN_MASK_RE = re.compile(r"^\s*(Runmask|Inherit Mask)\s*:\s*(0x[0-9a-fA-F]+)\s*$")
+_PIDIN_PRIO_RE = re.compile(r"^(?P<num>\d+)(?P<pol>[a-zA-Z]?)$")
+
+
+def _mask_cpus(mask: str) -> list[int]:
+    v = int(mask, 16)
+    return [cpu for cpu in range(v.bit_length()) if v >> cpu & 1]
+
+
+def _pidin_row(pid: str, tid: str, name: str, thread: str | None, prio: str, state: str, cpu, blocked: str) -> dict:
+    m = _PIDIN_PRIO_RE.match(prio)
+    letter = m.group("pol").lower()
+    return {
+        "pid": int(pid),
+        "tid": int(tid),
+        "name": name,
+        "thread_name": thread or None,
+        "priority": prio,
+        "priority_num": int(m.group("num")),
+        "policy": _POLICY.get(letter, letter or None),
+        "state": state,
+        "last_cpu": cpu,
+        "blocked_on": (blocked or "").strip(),
+        "runmask": None,
+        "inherit_mask": None,
+        "runmask_cpus": None,
+    }
+
+
+def _parse_pidin_columns(lines: list[str], header: str) -> list[dict]:
+    """Rows of ``pidin -F PIDIN_FORMAT``, split at the header's column positions.
+
+    Process and thread names may contain spaces (``io-sock main``), so the text columns are cut where the
+    header puts them; numeric columns are right-aligned. A row that is shifted (e.g. a pid wider than the
+    header) is re-aligned on the end of its tid; if the cut does not land on a priority, the row is parsed
+    from the right instead.
+    """
+    tid_end = header.index("tid") + 3
+    name_at = header.index("name")
+    thread_at = header.index("thread name")
+    prio_end = header.index("prio") + 4
+    rows: list[dict] = []
+    for line in lines:
+        mm = _PIDIN_MASK_RE.match(line)
+        if mm:
+            if rows:
+                key = "runmask" if mm.group(1) == "Runmask" else "inherit_mask"
+                rows[-1][key] = mm.group(2)
+                if key == "runmask":
+                    rows[-1]["runmask_cpus"] = _mask_cpus(mm.group(2))
+            continue
+        head = re.match(r"^\s*(\d+)\s+(\d+)(?=\s)", line)
+        if not head:
+            continue
+        shift = head.end() - tid_end
+        name = line[name_at + shift : thread_at + shift].strip()
+        cut = line[thread_at + shift : prio_end + shift]
+        tail = line[prio_end + shift :]
+        pm = re.match(r"^(?P<thread>.*?)\s*(?P<prio>\d+[a-zA-Z]?)$", cut.rstrip())
+        rest = re.match(r"^\s+(?P<state>\S+)\s+(?P<cpu>\d+)(?:\s+(?P<blocked>.*?))?\s*$", tail)
+        if not (pm and rest and line[thread_at + shift - 1 : thread_at + shift] in (" ", "")):
+            # Fallback: anchor on "<prio> <STATE> <cpu>" from the right of the name columns.
+            fm = re.match(
+                r"^\s*\d+\s+\d+\s(?P<names>.*?)\s+(?P<prio>\d+[a-zA-Z]?)\s+(?P<state>\S+)\s+(?P<cpu>\d+)"
+                r"(?:\s+(?P<blocked>.*?))?\s*$",
+                line,
+            )
+            if not fm:
+                continue
+            names = fm.group("names").strip()
+            name, _, thread = names.partition("  ")
+            pm, rest = fm, fm
+            thread = thread.strip()
+        else:
+            thread = pm.group("thread").strip()
+        cpu = int(rest.group("cpu"))
+        rows.append(
+            _pidin_row(
+                head.group(1),
+                head.group(2),
+                name,
+                thread,
+                pm.group("prio"),
+                rest.group("state"),
+                None if cpu >= _PIDIN_NO_CPU else cpu,
+                rest.group("blocked") or "",
+            )
+        )
+    return rows
+
 
 def parse_pidin_output(raw: str) -> list[dict]:
-    """Parse ``pidin`` / ``pidin -F '%a %b %N %p %J %B'`` rows."""
+    """Parse ``pidin -F PIDIN_FORMAT`` (thread name, last CPU, runmask) or the older ``'%a %b %N %p %J %B'``.
+
+    Fields the older layout does not print (``thread_name``, ``last_cpu``, ``runmask``...) are None.
+    """
+    lines = raw.splitlines()
+    header = next((ln for ln in lines if ln.strip().lower().startswith("pid ")), "")
+    if "thread name" in header and "prio" in header:
+        return _parse_pidin_columns(lines, header)
     rows: list[dict] = []
-    for line in raw.splitlines():
+    for line in lines:
         s = line.strip()
         if not s or s.lower().startswith("pid "):
             continue
-        m = re.match(r"^(\d+)\s+(\d+)\s+(\S+)\s+(\d+)([a-zA-Z]?)\s+([A-Z_]+)(?:\s+(.*))?$", s)
+        m = re.match(r"^(\d+)\s+(\d+)\s+(\S+)\s+(\d+[a-zA-Z]?)\s+(\S+)(?:\s+(.*))?$", s)
         if not m:
             continue
-        prio_letter = m.group(5).lower()
-        rows.append(
-            {
-                "pid": int(m.group(1)),
-                "tid": int(m.group(2)),
-                "name": m.group(3),
-                "priority": f"{m.group(4)}{m.group(5)}",
-                "priority_num": int(m.group(4)),
-                "policy": _POLICY.get(prio_letter, prio_letter or None),
-                "state": m.group(6),
-                "blocked_on": (m.group(7) or "").strip(),
-            }
-        )
+        rows.append(_pidin_row(m.group(1), m.group(2), m.group(3), None, m.group(4), m.group(5), None, m.group(6)))
     return rows
 
 
@@ -235,17 +325,25 @@ def summarize_threads(rows: list[dict]) -> dict:
 
 
 SLOG2_SEVERITIES = ["SHUTDOWN", "CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO", "DEBUG1", "DEBUG2"]
+_SEV = "|".join(SLOG2_SEVERITIES)
+#: ``slog2info -S`` prints the severity as ``SLOG2_<LEVEL>`` after the code; plain ``slog2info`` prints none.
+#: A bare level word before the code is accepted too (older/synthetic layout).
+SLOG2INFO_CMD = "slog2info -S"
 _SLOG2_RE = re.compile(
     r"^(?P<ts>(?:[A-Z][a-z]{2}\s+\d{1,2}\s+)?\d{1,2}:\d{2}:\d{2}(?:\.\d+)?)\s+"
     r"(?P<set>\S+?)\.(?P<pid>\d+)\s+"
     r"(?P<buf>\S+?)(?:\*|\.{2,})?\s*"
-    r"(?:(?P<sev>SHUTDOWN|CRITICAL|ERROR|WARNING|NOTICE|INFO|DEBUG1|DEBUG2)\s+)?"
-    r"(?P<code>\d+)(?:\s+(?P<msg>.*))?$"
+    rf"(?:(?P<sev>{_SEV})\s+)?"
+    r"(?P<code>\d+)"
+    rf"(?:\s+SLOG2_(?P<sev_s>{_SEV})\b)?"
+    r"(?:\s+(?P<msg>.*))?$"
 )
 
 
 def parse_slog2info_output(raw: str) -> list[dict]:
-    """Parse ``slog2info`` output into {timestamp, buffer_set, pid, buffer, severity, code, message}.
+    """Parse ``slog2info -S`` output into {timestamp, buffer_set, pid, buffer, severity, code, message}.
+
+    ``severity`` is None only for a line printed without one (``slog2info`` run without ``-S``).
 
     Lines that do not match the documented layout are kept as ``{"raw": ..., "parsed": False}``;
     indented continuation lines are appended to the previous entry's message.
@@ -256,7 +354,7 @@ def parse_slog2info_output(raw: str) -> list[dict]:
             continue
         m = _SLOG2_RE.match(line.strip())
         if m:
-            sev = m.group("sev")
+            sev = m.group("sev_s") or m.group("sev")
             entries.append(
                 {
                     "timestamp": m.group("ts"),

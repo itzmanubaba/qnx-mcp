@@ -1,6 +1,6 @@
 {
   "script": "verify_live_mcp",
-  "captured_at": "2026-11-29T19:03:20+0000",
+  "captured_at": "2026-12-02T01:01:57+0000",
   "results": [
     {
       "step": "10 tools registered",
@@ -53,6 +53,11 @@
       "detail": "[{'filesystem': '/dev/hd0t179', 'size': '63M', 'used': '12M', 'available': '51M', 'use_percent': 20, 'mounted_on': '/data/'}]"
     },
     {
+      "step": "only the configured VM is described",
+      "status": "PASS",
+      "detail": "vm_dir=/root/qnxvm-mcp, other VMs: 1 port(s), no details"
+    },
+    {
       "step": "qcc build succeeded",
       "status": "PASS",
       "detail": ""
@@ -70,17 +75,22 @@
     {
       "step": "pulse round-trip printed",
       "status": "PASS",
-      "detail": "QNX 8.0 smoke OK: pid=958485 pulse_code=7 pulse_val=0x2026"
+      "detail": "QNX 8.0 smoke OK: pid=50958357 pulse_code=7 pulse_val=0x2026"
     },
     {
       "step": "procnto threads parsed",
       "status": "PASS",
-      "detail": "{'thread_count': 15, 'process_count': 1, 'states': {'RECEIVE': 7, 'INTR': 4, 'RUNNING': 2, 'READY': 1, 'NANOSLEEP': 1}}"
+      "detail": "{'thread_count': 16, 'process_count': 1, 'states': {'RECEIVE': 7, 'INTR': 4, 'RUNNING': 2, 'READY': 1, 'NANOSLEEP': 1, '???': 1}}"
     },
     {
       "step": "full thread table parsed",
       "status": "PASS",
-      "detail": "21 processes / 114 threads"
+      "detail": "21 processes / 116 threads"
+    },
+    {
+      "step": "thread names, last CPU and runmasks parsed",
+      "status": "PASS",
+      "detail": "procnto-smp-instr/idle_cpu_0 cpu=0 rmsk=0x00000001, procnto-smp-instr/idle_cpu_1 cpu=1 rmsk=0x00000002, procnto-smp-instr/ipi_cpu_0 cpu=0 rmsk=0x00000001"
     },
     {
       "step": "hello_rt slog2 entry found",
@@ -90,7 +100,17 @@
     {
       "step": "slog2 entry structurally parsed",
       "status": "PASS",
-      "detail": "{'timestamp': 'Nov 29 19:03:03.988', 'buffer_set': 'qnx_mcp_hello', 'pid': 958485, 'buffer': 'smoke', 'severity': None, 'severity_level': None, 'code': 1, 'message': 'hello_rt pulse verified: code=7 value=0x2026', 'parsed': True}"
+      "detail": "{'timestamp': 'Dec 02 01:04:32.264', 'buffer_set': 'qnx_mcp_hello', 'pid': 50958357, 'buffer': 'smoke', 'severity': 'INFO', 'severity_level': 5, 'code': 1, 'message': 'hello_rt pulse verified: code=7 value=0x2026', 'parsed': True}"
+    },
+    {
+      "step": "slog2 severity read (slog2info -S)",
+      "status": "PASS",
+      "detail": "INFO"
+    },
+    {
+      "step": "min_severity=ERROR filters on real severities",
+      "status": "PASS",
+      "detail": "14 entries at ERROR or worse"
     },
     {
       "step": "trace captured + decoded",
@@ -100,7 +120,7 @@
     {
       "step": "kernel events parsed",
       "status": "PASS",
-      "detail": "24952 events, classes=['THREAD', 'KER_CALL', 'KER_EXIT', 'COMM', 'SYSTEM', 'INTERRUPT']"
+      "detail": "23833 events, classes=['THREAD', 'KER_CALL', 'KER_EXIT', 'COMM', 'SYSTEM', 'INTERRUPT']"
     },
     {
       "step": "trace header says QNX 8.x",
@@ -110,12 +130,22 @@
     {
       "step": "hello_rt visible in trace",
       "status": "PASS",
-      "detail": "[1146903]"
+      "detail": "[51191831]"
+    },
+    {
+      "step": "remote .kev removed after decoding",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "step": "no unparsed trace lines to speak of",
+      "status": "PASS",
+      "detail": "0"
     },
     {
       "step": "structural advisories returned",
       "status": "PASS",
-      "detail": "MUTEX_CONTENTION, PRIORITY_INHERITANCE_BOOST, SCHEDULING_CHANGES"
+      "detail": "NO_ISSUES"
     }
   ],
   "transcript": [
@@ -161,8 +191,9 @@
             "is_qnx8": true
           },
           "remote_workdir": "/data/qnx-mcp",
-          "remote_workdir_exists": false,
-          "stderr": ""
+          "remote_workdir_exists": true,
+          "stderr": "",
+          "hint": null
         },
         "summary": {
           "host_sdp_ok": true,
@@ -180,15 +211,6 @@
         "endpoint": "root@127.0.0.1:2222",
         "host_qemu_processes": [
           {
-            "pid": 1268979,
-            "ssh_forward_ports": [
-              2223
-            ],
-            "serves_configured_port": false,
-            "cwd": "/root/qnxvm-x86_64",
-            "cmdline": "qemu-system-x86_64 -accel tcg -cpu max -smp 2 -m 2048 -nographic -serial mon:stdio -kernel output/ifs.bin -drive file=/root/qnxvm-x86_64/output/disk-qemu.vmdk,if=ide,id=drv0 -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2223-:22,hostfwd=udp:127.0.0.1:5575-:5555 -device virtio-net-pci,netdev=net0"
-          },
-          {
             "pid": 1276650,
             "ssh_forward_ports": [
               2222
@@ -198,7 +220,10 @@
             "cmdline": "qemu-system-x86_64 -pidfile output/qemu.pid -nographic -serial mon:stdio -m 2G -smp 2 -cpu max -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=udp:127.0.0.1:5555-:5555,hostfwd=udp:127.0.0.1:5556-:5556 -device virtio-net-pci,netdev=net0 -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 -kernel output/ifs.bin"
           }
         ],
-        "vm_dir": null,
+        "other_qemu_ssh_ports": [
+          "<1 port(s) of other VMs on this host, redacted>"
+        ],
+        "vm_dir": "/root/qnxvm-mcp",
         "ssh_reachable": true,
         "uname": {
           "raw": "QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
@@ -342,7 +367,7 @@
         "stage": "exec",
         "ok": true,
         "returncode": 0,
-        "stdout": "QNX 8.0 smoke OK: pid=958485 pulse_code=7 pulse_val=0x2026\n",
+        "stdout": "QNX 8.0 smoke OK: pid=50958357 pulse_code=7 pulse_val=0x2026\n",
         "stderr": "",
         "transport_error": false
       }
@@ -355,16 +380,17 @@
       "is_error": false,
       "response": {
         "ok": true,
-        "count": 15,
+        "count": 16,
         "summary": {
-          "thread_count": 15,
+          "thread_count": 16,
           "process_count": 1,
           "states": {
             "RECEIVE": 7,
             "INTR": 4,
             "RUNNING": 2,
             "READY": 1,
-            "NANOSLEEP": 1
+            "NANOSLEEP": 1,
+            "???": 1
           }
         },
         "threads": [
@@ -372,151 +398,283 @@
             "pid": 1,
             "tid": 1,
             "name": "procnto-smp-instr",
+            "thread_name": "idle_cpu_0",
             "priority": "0f",
             "priority_num": 0,
             "policy": "FIFO",
-            "state": "RUNNING",
-            "blocked_on": ""
+            "state": "READY",
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 1,
             "tid": 2,
             "name": "procnto-smp-instr",
+            "thread_name": "idle_cpu_1",
             "priority": "0f",
             "priority_num": 0,
             "policy": "FIFO",
-            "state": "READY",
-            "blocked_on": ""
+            "state": "RUNNING",
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 3,
             "name": "procnto-smp-instr",
+            "thread_name": "ipi_cpu_0",
             "priority": "255i",
             "priority_num": 255,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000001",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 1,
             "tid": 4,
             "name": "procnto-smp-instr",
+            "thread_name": "ipi_cpu_1",
             "priority": "255i",
             "priority_num": 255,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000002",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 5,
             "name": "procnto-smp-instr",
+            "thread_name": "clock_cpu_0",
             "priority": "254i",
             "priority_num": 254,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000001",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 1,
             "tid": 6,
             "name": "procnto-smp-instr",
+            "thread_name": "clock_cpu_1",
             "priority": "254i",
             "priority_num": 254,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000002",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 7,
             "name": "procnto-smp-instr",
+            "thread_name": "sched_sporadic",
             "priority": "1f",
             "priority_num": 1,
             "policy": "FIFO",
             "state": "NANOSLEEP",
-            "blocked_on": ""
+            "last_cpu": null,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
+          },
+          {
+            "pid": 1,
+            "tid": 8,
+            "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_manager",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "???",
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 9,
             "name": "procnto-smp-instr",
-            "priority": "11r",
-            "priority_num": 11,
+            "thread_name": "proc_pool_thread",
+            "priority": "10r",
+            "priority_num": 10,
             "policy": "RR",
-            "state": "RECEIVE",
-            "blocked_on": "1"
+            "state": "RUNNING",
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 10,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 11,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 12,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "11r",
             "priority_num": 11,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 13,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 14,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
-            "state": "RUNNING",
-            "blocked_on": ""
+            "state": "RECEIVE",
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 15,
             "name": "procnto-smp-instr",
-            "priority": "10r",
-            "priority_num": 10,
+            "thread_name": "proc_pool_thread",
+            "priority": "11r",
+            "priority_num": 11,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 16,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           }
         ]
       }
@@ -527,12 +685,12 @@
       "is_error": false,
       "response": {
         "ok": true,
-        "count": 114,
+        "count": 116,
         "summary": {
-          "thread_count": 114,
+          "thread_count": 116,
           "process_count": 21,
           "states": {
-            "RECEIVE": 59,
+            "RECEIVE": 60,
             "SEM": 17,
             "SIGWAITINFO": 12,
             "INTR": 11,
@@ -541,6 +699,7 @@
             "NANOSLEEP": 2,
             "REPLY": 2,
             "READY": 1,
+            "???": 1,
             "SIGSUSPEND": 1
           }
         },
@@ -549,1141 +708,2077 @@
             "pid": 1,
             "tid": 1,
             "name": "procnto-smp-instr",
+            "thread_name": "idle_cpu_0",
             "priority": "0f",
             "priority_num": 0,
             "policy": "FIFO",
             "state": "RUNNING",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 1,
             "tid": 2,
             "name": "procnto-smp-instr",
+            "thread_name": "idle_cpu_1",
             "priority": "0f",
             "priority_num": 0,
             "policy": "FIFO",
             "state": "READY",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 3,
             "name": "procnto-smp-instr",
+            "thread_name": "ipi_cpu_0",
             "priority": "255i",
             "priority_num": 255,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000001",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 1,
             "tid": 4,
             "name": "procnto-smp-instr",
+            "thread_name": "ipi_cpu_1",
             "priority": "255i",
             "priority_num": 255,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000002",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 5,
             "name": "procnto-smp-instr",
+            "thread_name": "clock_cpu_0",
             "priority": "254i",
             "priority_num": 254,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000001",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 1,
             "tid": 6,
             "name": "procnto-smp-instr",
+            "thread_name": "clock_cpu_1",
             "priority": "254i",
             "priority_num": 254,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000002",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 7,
             "name": "procnto-smp-instr",
+            "thread_name": "sched_sporadic",
             "priority": "1f",
             "priority_num": 1,
             "policy": "FIFO",
             "state": "NANOSLEEP",
-            "blocked_on": ""
+            "last_cpu": null,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
+          },
+          {
+            "pid": 1,
+            "tid": 8,
+            "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_manager",
+            "priority": "10r",
+            "priority_num": 10,
+            "policy": "RR",
+            "state": "???",
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 9,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RUNNING",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 10,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 11,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 12,
             "name": "procnto-smp-instr",
-            "priority": "10r",
-            "priority_num": 10,
+            "thread_name": "proc_pool_thread",
+            "priority": "11r",
+            "priority_num": 11,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 13,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 14,
             "name": "procnto-smp-instr",
-            "priority": "11r",
-            "priority_num": 11,
+            "thread_name": "proc_pool_thread",
+            "priority": "10r",
+            "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 15,
             "name": "procnto-smp-instr",
-            "priority": "10r",
-            "priority_num": 10,
+            "thread_name": "proc_pool_thread",
+            "priority": "11r",
+            "priority_num": 11,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 1,
             "tid": 16,
             "name": "procnto-smp-instr",
+            "thread_name": "proc_pool_thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 16387,
             "tid": 1,
             "name": "slogger2",
+            "thread_name": "1",
             "priority": "20r",
             "priority_num": 20,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 28676,
             "tid": 1,
             "name": "pci-server",
+            "thread_name": "1",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 28676,
             "tid": 2,
             "name": "pci-server",
+            "thread_name": "2",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 28676,
             "tid": 3,
             "name": "pci-server",
+            "thread_name": "3",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 49157,
             "tid": 1,
             "name": "devc-ser8250",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 49157,
             "tid": 2,
             "name": "devc-ser8250",
+            "thread_name": "2",
             "priority": "254i",
             "priority_num": 254,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 49157,
             "tid": 3,
             "name": "devc-ser8250",
+            "thread_name": "3",
             "priority": "254i",
             "priority_num": 254,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 57351,
             "tid": 1,
             "name": "ksh",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "REPLY",
-            "blocked_on": "49157"
+            "last_cpu": 0,
+            "blocked_on": "49157",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 61446,
             "tid": 1,
             "name": "fsevmgr",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 61446,
             "tid": 2,
             "name": "fsevmgr",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 61446,
             "tid": 3,
             "name": "fsevmgr",
+            "thread_name": "client_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 1,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 61446,
             "tid": 4,
             "name": "fsevmgr",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 1,
             "name": "devb-eide",
+            "thread_name": "xpt_signal_handler",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 2,
             "name": "devb-eide",
+            "thread_name": "eide_driver_thread",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 3,
             "name": "devb-eide",
+            "thread_name": "3",
             "priority": "254i",
             "priority_num": 254,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 4,
             "name": "devb-eide",
+            "thread_name": "eide_driver_thread",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 1,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 5,
             "name": "devb-eide",
+            "thread_name": "5",
             "priority": "254i",
             "priority_num": 254,
             "policy": "i",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 6,
             "name": "devb-eide",
-            "priority": "21r",
-            "priority_num": 21,
+            "thread_name": "async_io",
+            "priority": "10r",
+            "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "4"
+            "last_cpu": 0,
+            "blocked_on": "4",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 7,
             "name": "devb-eide",
+            "thread_name": "fsnotify_flusher",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "5"
+            "last_cpu": 0,
+            "blocked_on": "5",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 8,
             "name": "devb-eide",
+            "thread_name": "fsnotify_waiter",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "6"
+            "last_cpu": 1,
+            "blocked_on": "6",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 9,
             "name": "devb-eide",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 1,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 10,
             "name": "devb-eide",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 0,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 11,
             "name": "devb-eide",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 0,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 12,
             "name": "devb-eide",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 0,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 13,
             "name": "devb-eide",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 0,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 14,
             "name": "devb-eide",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 1,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 15,
             "name": "devb-eide",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 1,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 65544,
             "tid": 16,
             "name": "devb-eide",
+            "thread_name": "fsys_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 0,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 131081,
             "tid": 1,
             "name": "random",
+            "thread_name": "Signal Thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 131081,
             "tid": 2,
             "name": "random",
+            "thread_name": "py Collection Thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "NANOSLEEP",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 131081,
             "tid": 3,
             "name": "random",
+            "thread_name": "Resmgr Thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 131081,
             "tid": 4,
             "name": "random",
+            "thread_name": "Seed Save Thread",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 0,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 143370,
             "tid": 1,
             "name": "pipe",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 143370,
-            "tid": 2,
+            "tid": 3,
             "name": "pipe",
+            "thread_name": "3",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 143370,
             "tid": 4,
             "name": "pipe",
+            "thread_name": "4",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 143370,
             "tid": 5,
             "name": "pipe",
+            "thread_name": "5",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
-            "state": "RUNNING",
-            "blocked_on": "1"
+            "state": "RECEIVE",
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 143370,
             "tid": 6,
             "name": "pipe",
+            "thread_name": "6",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
-            "state": "RECEIVE",
-            "blocked_on": "1"
+            "state": "RUNNING",
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 155659,
             "tid": 1,
             "name": "devc-pty",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 159756,
             "tid": 1,
             "name": "dumper",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 159756,
             "tid": 2,
             "name": "dumper",
+            "thread_name": "2",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 1,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 1,
             "name": "io-sock",
+            "thread_name": "io-sock main",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 2,
             "name": "io-sock",
+            "thread_name": "qnx_kthread_context",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 3,
             "name": "io-sock",
+            "thread_name": "softirq_0",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e390521d8"
+            "last_cpu": 0,
+            "blocked_on": "5e390521d8",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 163853,
             "tid": 4,
             "name": "io-sock",
+            "thread_name": "softirq_1",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e390520d8"
+            "last_cpu": 1,
+            "blocked_on": "5e390520d8",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 5,
             "name": "io-sock",
+            "thread_name": "in6m_free taskq",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e39051ed8"
+            "last_cpu": 0,
+            "blocked_on": "5e39051ed8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 6,
             "name": "io-sock",
+            "thread_name": "inm_free taskq",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e39051dd8"
+            "last_cpu": 0,
+            "blocked_on": "5e39051dd8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 7,
             "name": "io-sock",
+            "thread_name": "kqueue_ctx taskq",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e39051cd8"
+            "last_cpu": 0,
+            "blocked_on": "5e39051cd8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 8,
             "name": "io-sock",
+            "thread_name": "jail_remove taskq",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e39051bd8"
+            "last_cpu": 0,
+            "blocked_on": "5e39051bd8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 9,
             "name": "io-sock",
+            "thread_name": "bus taskq",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e39051ad8"
+            "last_cpu": 0,
+            "blocked_on": "5e39051ad8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 10,
             "name": "io-sock",
+            "thread_name": "fast_taskqueue",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e390519d8"
+            "last_cpu": 0,
+            "blocked_on": "5e390519d8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 11,
             "name": "io-sock",
+            "thread_name": "thread taskq",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e390518d8"
+            "last_cpu": 1,
+            "blocked_on": "5e390518d8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 12,
             "name": "io-sock",
+            "thread_name": "Giant taskq",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "3"
+            "last_cpu": 1,
+            "blocked_on": "3",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 13,
             "name": "io-sock",
+            "thread_name": "task queue",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "4"
+            "last_cpu": 1,
+            "blocked_on": "4",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 14,
             "name": "io-sock",
+            "thread_name": "netisr 0",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "5"
+            "last_cpu": 0,
+            "blocked_on": "5",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 15,
             "name": "io-sock",
+            "thread_name": "clock (0)",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "7"
+            "last_cpu": 0,
+            "blocked_on": "7",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 163853,
             "tid": 16,
             "name": "io-sock",
+            "thread_name": "clock (1)",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "6"
+            "last_cpu": 1,
+            "blocked_on": "6",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 17,
             "name": "io-sock",
+            "thread_name": "epair_task",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e3907fad8"
+            "last_cpu": 0,
+            "blocked_on": "5e3907fad8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 18,
             "name": "io-sock",
+            "thread_name": "ip_mroute_tskq task",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e3907ecd8"
+            "last_cpu": 0,
+            "blocked_on": "5e3907ecd8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 19,
             "name": "io-sock",
+            "thread_name": "sctp_iterator",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "CONDVAR",
-            "blocked_on": "(0x5e390b2d4c)"
+            "last_cpu": 0,
+            "blocked_on": "(0x5e390b2d4c)",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 20,
             "name": "io-sock",
+            "thread_name": "pf purge",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "CONDVAR",
-            "blocked_on": "(0x5e390b2dcc)"
+            "last_cpu": 0,
+            "blocked_on": "(0x5e390b2dcc)",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 21,
             "name": "io-sock",
+            "thread_name": "pf send",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "8"
+            "last_cpu": 0,
+            "blocked_on": "8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 22,
             "name": "io-sock",
+            "thread_name": "pfsync",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "9"
+            "last_cpu": 0,
+            "blocked_on": "9",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 23,
             "name": "io-sock",
+            "thread_name": "uma",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "CONDVAR",
-            "blocked_on": "(0x5e390b274c)"
+            "last_cpu": 0,
+            "blocked_on": "(0x5e390b274c)",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 24,
             "name": "io-sock",
+            "thread_name": "proc death listener",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "10"
+            "last_cpu": 1,
+            "blocked_on": "10",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 25,
             "name": "io-sock",
+            "thread_name": "resmgr chan 2",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 0,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 26,
             "name": "io-sock",
+            "thread_name": "resmgr chan 1",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 27,
             "name": "io-sock",
+            "thread_name": "unblock chan 1",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 28,
             "name": "io-sock",
+            "thread_name": "resmgr chan 2",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 1,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 29,
             "name": "io-sock",
+            "thread_name": "unblock chan 2",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 1,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 30,
             "name": "io-sock",
+            "thread_name": "if_io_tqg_0",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e390511d8"
+            "last_cpu": 0,
+            "blocked_on": "5e390511d8",
+            "runmask": "0x00000001",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0
+            ]
           },
           {
             "pid": 163853,
             "tid": 31,
             "name": "io-sock",
+            "thread_name": "if_io_tqg_1",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e390510d8"
+            "last_cpu": 1,
+            "blocked_on": "5e390510d8",
+            "runmask": "0x00000002",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 32,
             "name": "io-sock",
+            "thread_name": "if_config_tqg_0",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e39050ed8"
+            "last_cpu": 1,
+            "blocked_on": "5e39050ed8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 33,
             "name": "io-sock",
+            "thread_name": "iousb_poll_tq",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e39050ad8"
+            "last_cpu": 0,
+            "blocked_on": "5e39050ad8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 34,
             "name": "io-sock",
+            "thread_name": "resmgr chan 1",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 35,
             "name": "io-sock",
+            "thread_name": "virtio_pci0 irq 256",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 36,
             "name": "io-sock",
+            "thread_name": "virtio_pci0 irq 257",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 37,
             "name": "io-sock",
+            "thread_name": "virtio_pci0 irq 258",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "INTR",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 38,
             "name": "io-sock",
+            "thread_name": "vtnet0 rxq 0",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e390504d8"
+            "last_cpu": 1,
+            "blocked_on": "5e390504d8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 39,
             "name": "io-sock",
+            "thread_name": "vtnet0 txq 0",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "SEM",
-            "blocked_on": "5e390503d8"
+            "last_cpu": 1,
+            "blocked_on": "5e390503d8",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 40,
             "name": "io-sock",
+            "thread_name": "resmgr chan 1",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 41,
             "name": "io-sock",
+            "thread_name": "resmgr chan 1",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 163853,
             "tid": 42,
             "name": "io-sock",
+            "thread_name": "resmgr chan 2",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 0,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 225297,
             "tid": 1,
             "name": "dhcpcd",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 253966,
             "tid": 1,
             "name": "qconn",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 253966,
             "tid": 2,
             "name": "qconn",
+            "thread_name": "2",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 258063,
             "tid": 1,
             "name": "mqueue",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282642,
             "tid": 1,
             "name": "sshd",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 0,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282643,
             "tid": 1,
             "name": "io-usb-otg",
+            "thread_name": "signal_handler",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282643,
             "tid": 2,
             "name": "io-usb-otg",
+            "thread_name": "usbmgr 0",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "CONDVAR",
-            "blocked_on": "(0x5bfa2348e0)"
+            "last_cpu": 0,
+            "blocked_on": "(0x5bfa2348e0)",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282643,
             "tid": 3,
             "name": "io-usb-otg",
+            "thread_name": "hub 1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "CONDVAR",
-            "blocked_on": "(0x5bfa235400)"
+            "last_cpu": 0,
+            "blocked_on": "(0x5bfa235400)",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282643,
             "tid": 4,
             "name": "io-usb-otg",
+            "thread_name": "enumerator 2",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "CONDVAR",
-            "blocked_on": "(0x5bfa235f20)"
+            "last_cpu": 0,
+            "blocked_on": "(0x5bfa235f20)",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282643,
             "tid": 5,
             "name": "io-usb-otg",
+            "thread_name": "usbdi_resmgr",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282643,
             "tid": 6,
             "name": "io-usb-otg",
+            "thread_name": "usbdi_resmgr",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "2"
+            "last_cpu": 1,
+            "blocked_on": "2",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282643,
             "tid": 7,
             "name": "io-usb-otg",
+            "thread_name": "usbdi_resmgr",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
             "pid": 282643,
             "tid": 8,
             "name": "io-usb-otg",
+            "thread_name": "usbdi_resmgr",
             "priority": "21r",
             "priority_num": 21,
             "policy": "RR",
             "state": "RECEIVE",
-            "blocked_on": "1"
+            "last_cpu": 0,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
-            "pid": 1011714,
+            "pid": 282643,
+            "tid": 9,
+            "name": "io-usb-otg",
+            "thread_name": "usbdi_resmgr",
+            "priority": "21r",
+            "priority_num": 21,
+            "policy": "RR",
+            "state": "RECEIVE",
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
+          },
+          {
+            "pid": 51011586,
             "tid": 1,
             "name": "sshd-session",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
-            "pid": 1028112,
+            "pid": 51027984,
             "tid": 1,
             "name": "sshd-session",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGWAITINFO",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
-            "pid": 1028116,
+            "pid": 51027988,
             "tid": 1,
             "name": "sh",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "SIGSUSPEND",
-            "blocked_on": ""
+            "last_cpu": 1,
+            "blocked_on": "",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           },
           {
-            "pid": 1032213,
+            "pid": 51032085,
             "tid": 1,
             "name": "pidin",
+            "thread_name": "1",
             "priority": "10r",
             "priority_num": 10,
             "policy": "RR",
             "state": "REPLY",
-            "blocked_on": "1"
+            "last_cpu": 1,
+            "blocked_on": "1",
+            "runmask": "0x00000003",
+            "inherit_mask": "0x00000003",
+            "runmask_cpus": [
+              0,
+              1
+            ]
           }
         ]
       }
@@ -1701,17 +2796,187 @@
         "parsed_count": 1,
         "entries": [
           {
-            "timestamp": "Nov 29 19:03:03.988",
+            "timestamp": "Dec 02 01:04:32.264",
             "buffer_set": "qnx_mcp_hello",
-            "pid": 958485,
+            "pid": 50958357,
             "buffer": "smoke",
-            "severity": null,
-            "severity_level": null,
+            "severity": "INFO",
+            "severity_level": 5,
             "code": 1,
             "message": "hello_rt pulse verified: code=7 value=0x2026",
             "parsed": true
           }
         ]
+      }
+    },
+    {
+      "tool": "qnx_read_slog2",
+      "arguments": {
+        "min_severity": "ERROR",
+        "tail": 200
+      },
+      "is_error": false,
+      "response": {
+        "ok": true,
+        "count": 14,
+        "parsed_count": 14,
+        "entries": [
+          {
+            "timestamp": "Nov 29 19:00:53.915",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify_devices: Intel 82371SB vid 0x8086, did 0x7010, class 0x10180 rev 0, busno 0, dfunc 9",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:53.915",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify_devices: cmd_addr 0x1f0, cntl_addr 0x3f4, irq 0xe, chnl 0, udma -1, mdma 2, sdma 0, pio 4",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:53.916",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify_devices: probing dev 0 status 50, error 0",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:53.916",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify_devices: probing dev 1 status 0, error 0",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.019",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_display_identify: mdl QEMU HARDDISK sn QM00001 fw 2.5+ tid 0, cable 80, max udma 5, cur udma 5, max mdma 2, cur mdma 0, max sdma 2, cur sdma 0, pio 4, mblk 16",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.035",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_init_devices: QEMU HARDDISK path 0, tid 0, udma -1, mdma 2, sdma 0, pio 4, mblk 16",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.037",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify_devices: Intel 82371SB vid 0x8086, did 0x7010, class 0x10180 rev 0, busno 0, dfunc 9",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.038",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify_devices: cmd_addr 0x170, cntl_addr 0x374, irq 0xf, chnl 1, udma -1, mdma 2, sdma 0, pio 4",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.038",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify_devices: probing dev 0 status 50, error 0",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.038",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify_devices: probing dev 1 status 0, error 0",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.139",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_identify: chk 4 cmd ec, tid 0, status 41, astatus 41, error 4",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.240",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_display_identify: mdl QEMU DVD-ROM sn QM00003 fw 2.5+ tid 0, cable 40, max udma 5, cur udma 5, max mdma 2, cur mdma 0, max sdma 2, cur sdma 0, pio 4, mblk 0",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.246",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "eide_init_devices: QEMU DVD-ROM path 1, tid 0, udma -1, mdma 2, sdma 0, pio 4, mblk 0",
+            "parsed": true
+          },
+          {
+            "timestamp": "Nov 29 19:00:54.433",
+            "buffer_set": "devb_eide",
+            "pid": 65544,
+            "buffer": "slog",
+            "severity": "ERROR",
+            "severity_level": 2,
+            "code": 0,
+            "message": "xpt_peripheral_drivers:  dlopen cam-cdrom.so errno No such file or directory ptl-1:0:0",
+            "parsed": true
+          }
+        ],
+        "unknown_severity_count": 0
       }
     },
     {
@@ -1725,14 +2990,14 @@
         "command": "/data/qnx-mcp/hello_rt",
         "duration_s": 2,
         "command_exit_code": 0,
-        "command_output": "QNX 8.0 smoke OK: pid=1146903 pulse_code=7 pulse_val=0x2026",
+        "command_output": "QNX 8.0 smoke OK: pid=51191831 pulse_code=7 pulse_val=0x2026",
         "tracelogger_log": "",
         "remote_kev": "/data/qnx-mcp/qnxmcp_trace.kev",
         "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported (QNX non-commercial license: no comparative performance benchmarks).",
-        "local_kev": "/root/.cache/qnx-mcp/traces/trace-20261129-190313.kev",
-        "kev_bytes": 954618,
+        "local_kev": "/root/.cache/qnx-mcp/traces/trace-20261202-010154.kev",
+        "kev_bytes": 918730,
         "decoder": "host traceprinter (QNX SDP 8.0)",
-        "local_traceprinter_output": "/root/.cache/qnx-mcp/traces/trace-20261129-190313.txt",
+        "local_traceprinter_output": "/root/.cache/qnx-mcp/traces/trace-20261202-010154.txt",
         "summary": {
           "header": {
             "ver_major": "2",
@@ -1744,88 +3009,69 @@
             "machine": "x86pc",
             "tracelogger_args": "tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev"
           },
-          "event_count": 24952,
+          "event_count": 23833,
           "event_classes": {
-            "THREAD": 11279,
-            "KER_CALL": 4216,
-            "KER_EXIT": 4194,
-            "COMM": 2628,
-            "SYSTEM": 1850,
-            "INTERRUPT": 461,
-            "CONTROL": 184,
-            "PROCESS": 140
+            "THREAD": 10496,
+            "KER_CALL": 4174,
+            "KER_EXIT": 4154,
+            "COMM": 2594,
+            "SYSTEM": 1723,
+            "INTERRUPT": 375,
+            "CONTROL": 176,
+            "PROCESS": 141
           },
           "cpus_seen": [
             0,
             1
           ],
           "process_count": 26,
-          "thread_count": 128,
+          "thread_count": 129,
           "focus_pids": [
-            1146903
+            51191831
           ],
           "thread_state_transitions": {
-            "RUNNING": 4384,
-            "READY": 3572,
-            "INTR": 1187,
-            "RECEIVE": 1000,
-            "REPLY": 749,
-            "TRACEBUFFER": 59,
-            "CONDVAR": 50,
-            "MUTEX": 48,
-            "SEM": 22,
+            "RUNNING": 4070,
+            "READY": 3259,
+            "INTR": 1046,
+            "RECEIVE": 978,
+            "REPLY": 751,
+            "TRACEBUFFER": 58,
+            "CONDVAR": 49,
+            "MUTEX": 44,
+            "SEM": 23,
             "SIGWAITINFO": 14,
+            "MUON_MUTEX": 10,
             "NANOSLEEP": 6,
             "JOIN": 6,
             "SIGSUSPEND": 5,
-            "SEND_NOTIFY": 1,
-            "MUON_MUTEX": 1
+            "SEND_NOTIFY": 1
           },
           "threads": [
             {
-              "pid": 1146903,
+              "pid": 51191831,
               "tid": 1,
               "process": "data/qnx-mcp/hello_rt",
               "thread_name": "mcp_smoke_rt",
               "states": {
-                "RUNNING": 104,
-                "READY": 103,
+                "RUNNING": 103,
+                "READY": 102,
                 "REPLY": 70
               },
               "priorities_seen": [
                 10,
                 20
               ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": true
-            },
-            {
-              "pid": 1,
-              "tid": 3,
-              "process": "/proc/boot/procnto-smp-instr",
-              "thread_name": "ipi_cpu_0",
-              "states": {
-                "RUNNING": 421,
-                "INTR": 421,
-                "READY": 420
-              },
-              "priorities_seen": [
-                255
-              ],
-              "focus": false
-            },
-            {
-              "pid": 1,
-              "tid": 1,
-              "process": "/proc/boot/procnto-smp-instr",
-              "thread_name": "idle_cpu_0",
-              "states": {
-                "RUNNING": 583,
-                "READY": 583
-              },
-              "priorities_seen": [
-                0
-              ],
-              "focus": false
             },
             {
               "pid": 1,
@@ -1833,46 +3079,22 @@
               "process": "/proc/boot/procnto-smp-instr",
               "thread_name": "ipi_cpu_1",
               "states": {
-                "INTR": 296,
-                "READY": 295,
-                "RUNNING": 295
+                "INTR": 382,
+                "READY": 381,
+                "RUNNING": 381
               },
               "priorities_seen": [
                 255
               ],
-              "focus": false
-            },
-            {
-              "pid": 1,
-              "tid": 5,
-              "process": "/proc/boot/procnto-smp-instr",
-              "thread_name": "clock_cpu_0",
-              "states": {
-                "READY": 267,
-                "RUNNING": 267,
-                "INTR": 266
-              },
-              "priorities_seen": [
-                254
+              "policies_seen": [
+                "8"
               ],
-              "focus": false
-            },
-            {
-              "pid": 1,
-              "tid": 12,
-              "process": "/proc/boot/procnto-smp-instr",
-              "thread_name": "proc_pool_thread",
-              "states": {
-                "RUNNING": 388,
-                "RECEIVE": 321,
-                "READY": 75,
-                "REPLY": 5
-              },
-              "priorities_seen": [
-                10,
-                11,
-                20
+              "cpus_seen": [
+                1
               ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
@@ -1881,11 +3103,172 @@
               "process": "/proc/boot/procnto-smp-instr",
               "thread_name": "idle_cpu_1",
               "states": {
-                "READY": 347,
-                "RUNNING": 346
+                "READY": 439,
+                "RUNNING": 438
               },
               "priorities_seen": [
                 0
+              ],
+              "policies_seen": [
+                "FIFO"
+              ],
+              "cpus_seen": [
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 12,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "proc_pool_thread",
+              "states": {
+                "RUNNING": 420,
+                "RECEIVE": 368,
+                "READY": 61,
+                "REPLY": 6,
+                "MUON_MUTEX": 2
+              },
+              "priorities_seen": [
+                10,
+                11,
+                20,
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [
+                {
+                  "policy": "0",
+                  "priority": 11,
+                  "ret": 0
+                }
+              ],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 3,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "ipi_cpu_0",
+              "states": {
+                "RUNNING": 280,
+                "INTR": 280,
+                "READY": 279
+              },
+              "priorities_seen": [
+                255
+              ],
+              "policies_seen": [
+                "8"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 1,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "idle_cpu_0",
+              "states": {
+                "READY": 389,
+                "RUNNING": 388
+              },
+              "priorities_seen": [
+                0
+              ],
+              "policies_seen": [
+                "FIFO"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 5,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "clock_cpu_0",
+              "states": {
+                "READY": 231,
+                "RUNNING": 231,
+                "INTR": 230
+              },
+              "priorities_seen": [
+                254
+              ],
+              "policies_seen": [
+                "8"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 1,
+              "tid": 9,
+              "process": "/proc/boot/procnto-smp-instr",
+              "thread_name": "proc_pool_thread",
+              "states": {
+                "RUNNING": 263,
+                "RECEIVE": 231,
+                "READY": 40,
+                "MUON_MUTEX": 3
+              },
+              "priorities_seen": [
+                10,
+                11,
+                20,
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [
+                {
+                  "policy": "0",
+                  "priority": 11,
+                  "ret": 0
+                },
+                {
+                  "policy": "0",
+                  "priority": 11,
+                  "ret": 0
+                },
+                {
+                  "policy": "0",
+                  "priority": 11,
+                  "ret": 0
+                }
               ],
               "focus": false
             },
@@ -1895,37 +3278,26 @@
               "process": "/proc/boot/procnto-smp-instr",
               "thread_name": "clock_cpu_1",
               "states": {
-                "READY": 197,
-                "RUNNING": 197,
-                "INTR": 196
+                "READY": 150,
+                "RUNNING": 150,
+                "INTR": 146
               },
               "priorities_seen": [
                 254
               ],
-              "focus": false
-            },
-            {
-              "pid": 1,
-              "tid": 14,
-              "process": "/proc/boot/procnto-smp-instr",
-              "thread_name": "proc_pool_thread",
-              "states": {
-                "RUNNING": 267,
-                "RECEIVE": 224,
-                "READY": 52,
-                "REPLY": 3,
-                "MUTEX": 1
-              },
-              "priorities_seen": [
-                10,
-                11,
-                20,
-                21
+              "policies_seen": [
+                "8"
               ],
+              "cpus_seen": [
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
-              "pid": 1159190,
+              "pid": 51204118,
               "tid": 1,
               "process": "proc/boot/sleep",
               "thread_name": null,
@@ -1938,6 +3310,16 @@
               "priorities_seen": [
                 10
               ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
@@ -1949,54 +3331,110 @@
                 "READY": 121,
                 "RUNNING": 121,
                 "REPLY": 108,
-                "SEM": 4,
-                "MUON_MUTEX": 1
+                "SEM": 4
               },
               "priorities_seen": [
                 21
               ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
-              "pid": 1167382,
+              "pid": 51212310,
               "tid": 1,
               "process": "proc/boot/sleep",
               "thread_name": null,
               "states": {
-                "READY": 124,
-                "RUNNING": 124,
+                "READY": 123,
+                "RUNNING": 123,
                 "REPLY": 99,
                 "NANOSLEEP": 1
               },
               "priorities_seen": [
                 10
               ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
-              "pid": 1110036,
+              "pid": 51154964,
               "tid": 1,
               "process": "bin/sh",
               "thread_name": null,
               "states": {
-                "READY": 120,
-                "RUNNING": 120,
+                "READY": 117,
+                "RUNNING": 117,
                 "REPLY": 101,
                 "SIGSUSPEND": 4
               },
               "priorities_seen": [
                 10
               ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51187734,
+              "tid": 1,
+              "process": "proc/boot/sh",
+              "thread_name": null,
+              "states": {
+                "READY": 119,
+                "RUNNING": 119,
+                "REPLY": 72,
+                "MUON_MUTEX": 1,
+                "SIGSUSPEND": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
               "pid": 282643,
-              "tid": 8,
+              "tid": 9,
               "process": "system/bin/io-usb-otg",
               "thread_name": "usbdi_resmgr",
               "states": {
-                "RUNNING": 129,
-                "READY": 72,
+                "RUNNING": 130,
+                "READY": 73,
                 "RECEIVE": 64,
                 "REPLY": 30,
                 "CONDVAR": 6,
@@ -2006,150 +3444,42 @@
               "priorities_seen": [
                 21
               ],
-              "focus": false
-            },
-            {
-              "pid": 1142806,
-              "tid": 1,
-              "process": "proc/boot/sh",
-              "thread_name": null,
-              "states": {
-                "READY": 117,
-                "RUNNING": 117,
-                "REPLY": 72,
-                "SIGSUSPEND": 1
-              },
-              "priorities_seen": [
-                10
+              "policies_seen": [
+                "RR"
               ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
-              "pid": 1130517,
+              "pid": 51175445,
               "tid": 1,
               "process": "system/bin/tracelogger",
               "thread_name": null,
               "states": {
-                "RUNNING": 96,
-                "READY": 95,
-                "RECEIVE": 57,
+                "RUNNING": 85,
+                "READY": 84,
+                "RECEIVE": 50,
                 "REPLY": 28
               },
               "priorities_seen": [
                 10
               ],
-              "focus": false
-            },
-            {
-              "pid": 163853,
-              "tid": 15,
-              "process": "system/bin/io-sock",
-              "thread_name": "clock (0)",
-              "states": {
-                "READY": 73,
-                "RUNNING": 73,
-                "RECEIVE": 68
-              },
-              "priorities_seen": [
-                21
+              "policies_seen": [
+                "RR"
               ],
-              "focus": false
-            },
-            {
-              "pid": 1130517,
-              "tid": 4,
-              "process": "system/bin/tracelogger",
-              "thread_name": null,
-              "states": {
-                "RUNNING": 74,
-                "READY": 44,
-                "TRACEBUFFER": 30,
-                "SEM": 1
-              },
-              "priorities_seen": [
-                10
+              "cpus_seen": [
+                0,
+                1
               ],
-              "focus": false
-            },
-            {
-              "pid": 163853,
-              "tid": 20,
-              "process": "system/bin/io-sock",
-              "thread_name": "pf purge",
-              "states": {
-                "READY": 38,
-                "RUNNING": 38,
-                "CONDVAR": 30,
-                "MUTEX": 29
-              },
-              "priorities_seen": [
-                21
-              ],
-              "focus": false
-            },
-            {
-              "pid": 1130517,
-              "tid": 3,
-              "process": "system/bin/tracelogger",
-              "thread_name": null,
-              "states": {
-                "RUNNING": 65,
-                "READY": 37,
-                "TRACEBUFFER": 29,
-                "SEM": 1
-              },
-              "priorities_seen": [
-                10
-              ],
-              "focus": false
-            },
-            {
-              "pid": 1,
-              "tid": 9,
-              "process": "/proc/boot/procnto-smp-instr",
-              "thread_name": "proc_pool_thread",
-              "states": {
-                "RUNNING": 63,
-                "RECEIVE": 55,
-                "READY": 9
-              },
-              "priorities_seen": [
-                10,
-                11,
-                21
-              ],
-              "focus": false
-            },
-            {
-              "pid": 65544,
-              "tid": 14,
-              "process": "proc/boot/devb-eide",
-              "thread_name": "fsys_resmgr",
-              "states": {
-                "RUNNING": 58,
-                "RECEIVE": 36,
-                "READY": 23,
-                "REPLY": 3,
-                "MUTEX": 1
-              },
-              "priorities_seen": [
-                10
-              ],
-              "focus": false
-            },
-            {
-              "pid": 143370,
-              "tid": 6,
-              "process": "system/bin/pipe",
-              "thread_name": null,
-              "states": {
-                "RUNNING": 46,
-                "RECEIVE": 41,
-                "READY": 16
-              },
-              "priorities_seen": [
-                10
-              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
@@ -2158,32 +3488,232 @@
               "process": "proc/boot/devb-eide",
               "thread_name": "fsys_resmgr",
               "states": {
-                "RUNNING": 47,
-                "RECEIVE": 32,
-                "READY": 20,
-                "MUTEX": 1
+                "RUNNING": 95,
+                "RECEIVE": 64,
+                "READY": 36,
+                "REPLY": 3
               },
               "priorities_seen": [
                 10,
                 20
               ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 163853,
+              "tid": 15,
+              "process": "system/bin/io-sock",
+              "thread_name": "clock (0)",
+              "states": {
+                "READY": 55,
+                "RUNNING": 55,
+                "RECEIVE": 51
+              },
+              "priorities_seen": [
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51175445,
+              "tid": 3,
+              "process": "system/bin/tracelogger",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 72,
+                "READY": 42,
+                "TRACEBUFFER": 31,
+                "SEM": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 163853,
+              "tid": 20,
+              "process": "system/bin/io-sock",
+              "thread_name": "pf purge",
+              "states": {
+                "READY": 35,
+                "RUNNING": 35,
+                "CONDVAR": 29,
+                "MUTEX": 28
+              },
+              "priorities_seen": [
+                21
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51175445,
+              "tid": 4,
+              "process": "system/bin/tracelogger",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 57,
+                "READY": 30,
+                "TRACEBUFFER": 27,
+                "SEM": 2
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 143370,
+              "tid": 3,
+              "process": "system/bin/pipe",
+              "thread_name": null,
+              "states": {
+                "RUNNING": 50,
+                "RECEIVE": 41,
+                "READY": 23,
+                "MUON_MUTEX": 1
+              },
+              "priorities_seen": [
+                10,
+                20
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             },
             {
               "pid": 282643,
-              "tid": 9,
+              "tid": 10,
               "process": "system/bin/io-usb-otg",
               "thread_name": "io-sock 163853 4",
               "states": {
-                "READY": 24,
-                "RUNNING": 24,
+                "READY": 26,
+                "RUNNING": 26,
+                "MUTEX": 7,
                 "CONDVAR": 6,
-                "MUTEX": 6,
                 "REPLY": 6
               },
               "priorities_seen": [
                 21
               ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51187735,
+              "tid": 1,
+              "process": "pid 51187735",
+              "thread_name": null,
+              "states": {
+                "READY": 28,
+                "RUNNING": 28,
+                "REPLY": 26
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
+              "focus": false
+            },
+            {
+              "pid": 51212311,
+              "tid": 1,
+              "process": "pid 51212311",
+              "thread_name": null,
+              "states": {
+                "READY": 27,
+                "RUNNING": 27,
+                "REPLY": 26,
+                "MUON_MUTEX": 1
+              },
+              "priorities_seen": [
+                10
+              ],
+              "policies_seen": [
+                "RR"
+              ],
+              "cpus_seen": [
+                0,
+                1
+              ],
+              "runmask_calls": [],
+              "cpus_after_runmask": null,
+              "sched_set_calls": [],
               "focus": false
             }
           ],
@@ -2193,102 +3723,96 @@
               "MSG_ERROR": 85,
               "MSG_INFO": 6,
               "MSG_READV": 30,
-              "MSG_RECEIVEPULSEV": 146,
-              "MSG_RECEIVEV": 796,
-              "MSG_REPLYV": 663,
-              "MSG_SENDV": 430,
-              "MSG_SENDVNC": 318,
-              "MSG_SEND_PULSE": 60,
+              "MSG_RECEIVEPULSEV": 127,
+              "MSG_RECEIVEV": 797,
+              "MSG_REPLYV": 665,
+              "MSG_SENDV": 428,
+              "MSG_SENDVNC": 322,
+              "MSG_SEND_PULSE": 58,
               "MSG_WRITEV": 1
             },
             "comm_events": {
               "MSG_ERROR": 85,
-              "REC_MESSAGE": 748,
-              "REC_PULSE": 194,
-              "REPLY_MESSAGE": 663,
+              "REC_MESSAGE": 750,
+              "REC_PULSE": 174,
+              "REPLY_MESSAGE": 665,
               "SIGNAL": 4,
-              "SND_MESSAGE": 748,
-              "SND_PULSE": 60,
+              "SND_MESSAGE": 750,
+              "SND_PULSE": 58,
               "SND_PULSE_DIS": 37,
-              "SND_PULSE_EXE": 89
+              "SND_PULSE_EXE": 71
             },
-            "sends": 748,
-            "receives": 942,
-            "replies": 663,
-            "pulses": 586
+            "sends": 750,
+            "receives": 924,
+            "replies": 665,
+            "pulses": 525
           },
           "synchronization": {
             "sync_kernel_calls": {
-              "SYNC_CONDVAR_SIGNAL": 44,
-              "SYNC_CONDVAR_WAIT": 44,
+              "SYNC_CONDVAR_SIGNAL": 43,
+              "SYNC_CONDVAR_WAIT": 43,
               "SYNC_CREATE": 39,
-              "SYNC_MUTEX_LOCK": 6,
-              "SYNC_MUTEX_UNLOCK": 42,
-              "SYNC_RWLOCK": 132,
+              "SYNC_MUTEX_LOCK": 3,
+              "SYNC_MUTEX_UNLOCK": 37,
+              "SYNC_RWLOCK": 130,
               "SYNC_SEM_POST": 5,
-              "SYNC_SEM_WAIT": 3,
+              "SYNC_SEM_WAIT": 4,
               "SYNC_TYPE_DESTROY": 504
             },
-            "mutex_block_transitions": 48,
-            "condvar_wait_transitions": 50,
-            "semaphore_wait_transitions": 22,
+            "mutex_block_transitions": 44,
+            "condvar_wait_transitions": 49,
+            "semaphore_wait_transitions": 23,
             "threads_blocked_on_mutex": [
               {
                 "thread": "system/bin/io-sock tid 20 (pf purge)",
-                "count": 29
+                "count": 28
               },
               {
-                "thread": "system/bin/io-usb-otg tid 8 (usbdi_resmgr)",
-                "count": 6
+                "thread": "system/bin/io-usb-otg tid 10 (io-sock 163853 4)",
+                "count": 7
               },
               {
-                "thread": "system/bin/io-usb-otg tid 9 (io-sock 163853 4)",
+                "thread": "system/bin/io-usb-otg tid 9 (usbdi_resmgr)",
                 "count": 6
               },
               {
                 "thread": "system/bin/io-sock tid 23 (uma)",
                 "count": 3
-              },
-              {
-                "thread": "/proc/boot/procnto-smp-instr tid 14 (proc_pool_thread)",
-                "count": 1
-              },
-              {
-                "thread": "proc/boot/devb-eide tid 14 (fsys_resmgr)",
-                "count": 1
-              },
-              {
-                "thread": "proc/boot/devb-eide tid 16 (fsys_resmgr)",
-                "count": 1
-              },
-              {
-                "thread": "system/bin/pipe tid 5",
-                "count": 1
               }
             ]
           },
+          "advisory_scope": "focus",
           "advisories": [
             {
-              "level": "warning",
+              "level": "info",
+              "code": "NO_ISSUES",
+              "message": "No mutex blocking or priority-inverted send chains were observed in the focus process."
+            }
+          ],
+          "system_advisories": [
+            {
+              "level": "info",
               "code": "MUTEX_CONTENTION",
-              "message": "48 transitions into the MUTEX-blocked state across 8 thread(s): system/bin/io-sock tid 20 (pf purge), system/bin/io-usb-otg tid 8 (usbdi_resmgr), system/bin/io-usb-otg tid 9 (io-sock 163853 4), system/bin/io-sock tid 23 (uma), /proc/boot/procnto-smp-instr tid 14 (proc_pool_thread). QNX mutexes are priority-inheriting by default; keep critical sections short and do not set PTHREAD_PRIO_NONE on mutexes shared between priority levels (rule QNX8-PIMUTEX-030).",
+              "message": "44 transitions into the MUTEX-blocked state across 4 thread(s): system/bin/io-sock tid 20 (pf purge), system/bin/io-usb-otg tid 10 (io-sock 163853 4), system/bin/io-usb-otg tid 9 (usbdi_resmgr), system/bin/io-sock tid 23 (uma). QNX mutexes are priority-inheriting by default; keep critical sections short and do not set PTHREAD_PRIO_NONE on mutexes shared between priority levels (rule QNX8-PIMUTEX-030).",
               "rule_id": "QNX8-PIMUTEX-030"
             },
             {
               "level": "info",
               "code": "PRIORITY_INHERITANCE_BOOST",
-              "message": "Threads changed priority while other threads were mutex-blocked, which is consistent with priority-inheritance boosts of a mutex owner: /proc/boot/procnto-smp-instr tid 9 (proc_pool_thread) ran at priorities [10, 11, 21]; /proc/boot/procnto-smp-instr tid 12 (proc_pool_thread) ran at priorities [10, 11, 20]; proc/boot/slogger2 tid 1 ran at priorities [10, 20]; proc/boot/devb-eide tid 6 (async_io) ran at priorities [10, 21]; data/qnx-mcp/hello_rt tid 1 (mcp_smoke_rt) ran at priorities [10, 20]."
+              "message": "Threads changed priority while other threads were mutex-blocked, which is consistent with priority-inheritance boosts of a mutex owner: /proc/boot/procnto-smp-instr tid 9 (proc_pool_thread) ran at priorities [10, 11, 20, 21]; /proc/boot/procnto-smp-instr tid 12 (proc_pool_thread) ran at priorities [10, 11, 20, 21]; proc/boot/slogger2 tid 1 ran at priorities [10, 20]; proc/boot/devb-eide tid 16 (fsys_resmgr) ran at priorities [10, 20]; system/bin/pipe tid 3 ran at priorities [10, 20]."
             },
             {
               "level": "info",
               "code": "SCHEDULING_CHANGES",
-              "message": "The workload changed scheduling parameters or thread control settings during the trace (SchedSet/ThreadCtl kernel calls); verify runmasks and priorities with qnx_inspect_pidin."
+              "message": "The workload changed scheduling parameters or thread control settings during the trace (SchedSet/ThreadCtl kernel calls): see threads[].runmask_calls / sched_set_calls, and check runmask_cpus, priority and last_cpu with qnx_inspect_pidin."
             }
           ],
           "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported (QNX non-commercial license: no comparative performance benchmarks).",
-          "unparsed_lines": 19234
+          "unparsed_lines": 0,
+          "detail_lines": 18903
         },
-        "ok": true
+        "ok": true,
+        "remote_kev_removed": true
       }
     }
   ]

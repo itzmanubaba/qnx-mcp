@@ -1,5 +1,6 @@
 """Run parsers against REAL captures saved by `scripts/verify_live_mcp.py --save-fixtures`."""
 
+import gzip
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,8 @@ pytestmark = pytest.mark.skipif(not LIVE.is_dir() or not any(LIVE.iterdir()), re
 
 def _read(name):
     p = LIVE / name
+    if p.with_name(name + ".gz").exists():
+        return gzip.decompress(p.with_name(name + ".gz").read_bytes()).decode()
     if not p.exists():
         pytest.skip(f"{name} not captured")
     return p.read_text()
@@ -25,7 +28,7 @@ def test_live_uname_is_qnx8():
 def test_live_pidin_parses_most_rows():
     raw = _read("pidin.txt")
     rows = parse_pidin_output(raw)
-    data_lines = [ln for ln in raw.splitlines()[1:] if ln.strip()]
+    data_lines = [ln for ln in raw.splitlines()[1:] if ln.strip() and not ln.startswith("\t")]
     assert rows and len(rows) >= 0.95 * len(data_lines)
 
 
@@ -39,4 +42,5 @@ def test_live_ifconfig_has_loopback():
 
 
 def test_live_traceprinter_has_events():
-    assert summarize_traceprinter_text(_read("traceprinter.txt"))["event_count"] > 0
+    s = summarize_traceprinter_text(_read("traceprinter.txt"), focus="hello_rt")
+    assert s["event_count"] > 0 and s["focus_pids"] and s["unparsed_lines"] <= 5

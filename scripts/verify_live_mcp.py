@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import gzip
 import sys
 from pathlib import Path
 
@@ -31,21 +32,23 @@ LIVE_FIXTURES = REPO / "tests" / "fixtures" / "live"
 def save_raw_fixtures(trace_txt: str | None) -> None:
     """Store raw target output so tests/test_live_fixtures.py can regression-test the parsers."""
     from qnx_mcp.config import load_config
-    from qnx_mcp.target_ssh import ssh_exec
+    from qnx_mcp.target_ssh import PIDIN_FORMAT, SLOG2INFO_CMD, ssh_exec
 
     cfg = load_config()
     LIVE_FIXTURES.mkdir(parents=True, exist_ok=True)
     for name, cmd in {
         "uname.txt": "uname -a",
-        "pidin.txt": "pidin -F '%a %b %N %p %J %B'",
-        "slog2info.txt": "slog2info | tail -n 200",
+        "pidin.txt": f"pidin -F '{PIDIN_FORMAT}'",
+        # Long enough to include the guest's few ERROR lines, so min_severity is tested on real severities.
+        "slog2info.txt": f"{SLOG2INFO_CMD} | tail -n 2000",
         "ifconfig.txt": "ifconfig",
     }.items():
         res = ssh_exec(cfg, cmd, timeout_s=30)
         if res["ok"]:
             (LIVE_FIXTURES / name).write_text(res["stdout"])
     if trace_txt:
-        (LIVE_FIXTURES / "traceprinter.txt").write_text(trace_txt)
+        (LIVE_FIXTURES / "traceprinter.txt.gz").write_bytes(gzip.compress(trace_txt.encode(), mtime=0))
+        (LIVE_FIXTURES / "traceprinter.txt").unlink(missing_ok=True)
     print(f"raw fixtures saved to {LIVE_FIXTURES.relative_to(REPO)}")
 
 
@@ -96,6 +99,11 @@ async def main(args: argparse.Namespace) -> int:
                 soft=True,
             )
             h.check("/data filesystem visible", bool(st["data_filesystem"]), str(st["data_filesystem"][:1]), soft=True)
+            h.check(
+                "only the configured VM is described",
+                all(p["serves_configured_port"] for p in st["host_qemu_processes"]) and bool(st["vm_dir"]),
+                f"vm_dir={st['vm_dir']}, other VMs: {len(st['other_qemu_ssh_ports'])} port(s), no details",
+            )
 
             banner("3. qnx_compile samples/hello_rt")
             comp = await h.call("qnx_compile", {"project_dir": str(HELLO_DIR), "clean_first": True})
@@ -122,6 +130,12 @@ async def main(args: argparse.Namespace) -> int:
                 allp["count"] > 10,
                 f"{allp['summary']['process_count']} processes / {allp['count']} threads",
             )
+            named = [t for t in allp["threads"] if t["thread_name"]]
+            h.check(
+                "thread names, last CPU and runmasks parsed",
+                bool(named) and all(t["runmask"] for t in allp["threads"]),
+                ", ".join(f"{t['name']}/{t['thread_name']} cpu={t['last_cpu']} rmsk={t['runmask']}" for t in named[:3]),
+            )
 
             banner("6. qnx_read_slog2")
             log = await h.call("qnx_read_slog2", {"contains": "hello_rt pulse verified", "tail": 5})
@@ -134,6 +148,18 @@ async def main(args: argparse.Namespace) -> int:
                 h.check(
                     "slog2 entry structurally parsed", log["entries"][-1]["parsed"], str(log["entries"][-1]), soft=True
                 )
+                h.check(
+                    "slog2 severity read (slog2info -S)",
+                    log["entries"][-1].get("severity") == "INFO",
+                    str(log["entries"][-1].get("severity")),
+                )
+            errs = await h.call("qnx_read_slog2", {"min_severity": "ERROR", "tail": 200})
+            h.check(
+                "min_severity=ERROR filters on real severities",
+                errs["unknown_severity_count"] == 0
+                and all(e["severity"] in ("SHUTDOWN", "CRITICAL", "ERROR") for e in errs["entries"]),
+                f"{errs['count']} entries at ERROR or worse",
+            )
 
             banner("7. qnx_capture_trace")
             remote_bin = run["remote_binary"]
@@ -152,6 +178,8 @@ async def main(args: argparse.Namespace) -> int:
                 soft=True,
             )
             h.check("hello_rt visible in trace", bool(summ["focus_pids"]), str(summ["focus_pids"]), soft=True)
+            h.check("remote .kev removed after decoding", tr.get("remote_kev_removed") is True)
+            h.check("no unparsed trace lines to speak of", summ["unparsed_lines"] <= 10, str(summ["unparsed_lines"]))
             h.check(
                 "structural advisories returned",
                 bool(summ["advisories"]),

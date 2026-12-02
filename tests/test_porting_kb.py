@@ -53,7 +53,7 @@ def test_audit_ported_demo_is_clean_of_errors():
 
 
 def test_knowledge_base_size_and_unique_ids():
-    assert len(PORTING_RULES) >= 25
+    assert len(PORTING_RULES) == 36  # README and the Codelab quote this count
     assert len(set(RULE_IDS)) == len(RULE_IDS)
     assert all(re.fullmatch(r"QNX8-[A-Z0-9]+-\d{3}", i) for i in RULE_IDS)
 
@@ -239,3 +239,51 @@ def test_socket_use_only_in_linux_branch_does_not_demand_lsocket(tmp_path):
     assert "QNX8-SOCK-001" not in {f["rule_id"] for f in audit_directory(tmp_path)}
     (tmp_path / "x.c").write_text("int s = socket(AF_INET, SOCK_DGRAM, 0);\n")
     assert "QNX8-SOCK-001" in {f["rule_id"] for f in audit_directory(tmp_path)}
+
+
+def _guard_lines(tmp_path, code: str) -> set[int]:
+    (tmp_path / "g.c").write_text(code)
+    return {f["line"] for f in audit_directory(tmp_path) if f["rule_id"] == "QNX8-LINUXGUARD-035"}
+
+
+def test_linux_guard_rule_fires_only_where_there_is_no_qnx_branch(tmp_path):
+    """QNX8-LINUXGUARD-035 ("no QNX alternative") once fired on every #ifdef __linux__ of a finished port."""
+    code = """#ifdef __linux__
+int a;
+#endif
+#ifdef __linux__
+int b;
+#elif defined(__QNX__)
+int c;
+#endif
+#if defined(__linux__)
+int d;
+#else
+int e;
+#endif
+#if defined(__QNXNTO__)
+int f;
+#elif defined(__linux__)
+int g;
+#endif
+#ifdef __linux__
+#  ifdef __QNX__
+int h;
+#  endif
+#endif
+"""
+    # line 1: no QNX branch; 4: has #elif defined(__QNX__); 9: only a generic #else; 16: chain opened by __QNXNTO__;
+    # 19: the nested #ifdef __QNX__ is a different chain, so the outer one still has no QNX alternative
+    assert _guard_lines(tmp_path, code) == {1, 9, 19}
+
+
+def test_syslog_rule_points_to_slog2_once_per_file(tmp_path):
+    (tmp_path / "log.c").write_text(
+        '#include <syslog.h>\nint main(void) { openlog("x", 0, 0); syslog(LOG_INFO, "hi"); return 0; }\n'
+    )
+    found = [f for f in audit_directory(tmp_path) if f["rule_id"] == "QNX8-SYSLOG-036"]
+    assert [(f["line"], f["severity"]) for f in found] == [(1, "info")]
+    (top,) = lookup_rules("syslog", limit=1)
+    assert top["id"] == "QNX8-SYSLOG-036"
+    assert all(api in top["fix_snippet"] for api in ("slog2_buffer_set_config_t", "slog2_register", "slog2f"))
+    assert "-lslog2" in lookup_rules("QNX8-SLOG2-008", limit=1)[0]["fix_snippet"]
