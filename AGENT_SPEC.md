@@ -1,7 +1,7 @@
 # qnx-mcp — Autonomous Agent Engineering Specification
 
 ## 1. Mission
-Build the first production-grade **Model Context Protocol (MCP) Server & Autonomous Linux-to-QNX Porting Workbench for QNX OS 8.0** running on this Linux server with a live QNX 8.0 QEMU x86_64 target. Pair it with a reproducible live demo harness and a publication-grade **Codelab** targeting the $3,500 Best Codelab / Tutorial prize.
+Build a **Model Context Protocol (MCP) Server & Linux-to-QNX Porting Workbench for QNX OS 8.0** that runs on a Linux host with a live QNX 8.0 QEMU x86_64 target. Pair it with a reproducible live demo harness and a step-by-step **Codelab** that someone new to QNX can follow end to end.
 
 ## 2. Complete MCP Tool Surface to Implement & Harden
 

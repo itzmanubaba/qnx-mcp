@@ -4,15 +4,18 @@
  * Linux-ism                         -> QNX 8.0 replacement                       (qnx-mcp rule)
  * --------------------------------------------------------------------------------------------
  * <sys/epoll.h>, epoll_create1()    -> POSIX poll() + self-pipe for shutdown      QNX8-EPOLL-002
- * cpu_set_t + sched_setaffinity()   -> ThreadCtl(_NTO_TCTL_RUNMASK, mask)         QNX8-AFFINITY-004
+ * cpu_set_t + sched_setaffinity()   -> ThreadCtl(_NTO_TCTL_RUNMASK, mask), called QNX8-AFFINITY-004
+ *                                      by the receiver thread itself
+ * prctl(PR_SET_NAME, ...)           -> pthread_setname_np() (visible in pidin)    QNX8-PRCTL-018
  * #define _GNU_SOURCE               -> -D_QNX_SOURCE in the Makefile              QNX8-QNXSOURCE-031
  * (glibc sockets)                   -> link -lsocket (io-sock)                    QNX8-SOCK-001
- * printf-only diagnostics           -> slog2 structured log (slog2info)           QNX8-SLOG2-008
+ * openlog()/syslog()                -> slog2_register() + slog2f(), -lslog2       QNX8-SYSLOG-036,
+ *                                                                                 QNX8-SLOG2-008
  *
- * Behaviour: binds a UDP socket on 127.0.0.1, a SCHED_RR worker thread ("ring_rx")
- * poll()s it, the main thread sends N datagrams through the io-sock loopback, and
- * every hop is logged to slog2 buffer set "ring_server". Exit code 0 iff all
- * datagrams were received.
+ * Behaviour: binds a UDP socket on 127.0.0.1. A SCHED_RR priority-15 receiver thread
+ * ("ring_rx") pins itself to CPU 0 and poll()s it; the main thread ("ring_main") sends
+ * N datagrams through the io-sock loopback, and every hop is logged to slog2 buffer set
+ * "ring_server". Exit code 0 iff all datagrams were received.
  *
  * Usage: ring_server [-n count] [-i interval_ms] [-H hold_ms] [-p rx_priority]
  */

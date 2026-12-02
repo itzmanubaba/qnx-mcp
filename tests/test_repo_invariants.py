@@ -150,3 +150,23 @@ def test_capture_redaction_keeps_other_vm_ports_out():
     out = redact_for_capture({"other_qemu_ssh_ports": [2223, 2224], "vm_dir": "/x"})
     assert out["vm_dir"] == "/x" and "2223" not in json.dumps(out)
     assert redact_for_capture({"other_qemu_ssh_ports": []}) == {"other_qemu_ssh_ports": []}
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)
+def test_docs_quote_the_current_rule_count(doc):
+    """The docs said "35 rules" after QNX8-SYSLOG-036 was added."""
+    from qnx_mcp.porting_kb import PORTING_RULES
+
+    pat = r"\b(\d+)(?:-rule\b| rules\b| `QNX8-\*` porting rules| QNX 8\.0 rules)"
+    quoted = {int(n) for n in re.findall(pat, doc.read_text())}
+    assert quoted == {len(PORTING_RULES)}
+
+
+def test_readme_live_counts_match_the_published_captures():
+    """README quoted 23/23 and 21/21 after the live scripts gained checks."""
+    readme = (REPO / "README.md").read_text()
+    for script in ("verify_live_mcp", "demo_port_loop"):
+        results = json.loads((REPO / "docs" / "captures" / f"{script}.json").read_text())["results"]
+        passed = sum(r["status"] == "PASS" for r in results)
+        quoted = set(re.findall(rf"`{script}\.py` (\d+)/(\d+)", readme))
+        assert quoted == {(str(passed), str(len(results)))}, (script, quoted, passed, len(results))

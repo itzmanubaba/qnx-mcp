@@ -1,6 +1,6 @@
 {
   "script": "demo_port_loop_offline",
-  "captured_at": "2026-12-02T01:02:34+0000",
+  "captured_at": "2026-12-02T01:07:53+0000",
   "results": [
     {
       "step": "flags <sys/epoll.h> / epoll_create1",
@@ -42,11 +42,11 @@
     {
       "tool": "qnx_port_audit",
       "arguments": {
-        "repo_dir": "/tmp/qnx-mcp-demo-2l6stzi7/ring_server"
+        "repo_dir": "/tmp/qnx-mcp-demo-z5822agv/ring_server"
       },
       "is_error": false,
       "response": {
-        "repo_dir": "/tmp/qnx-mcp-demo-2l6stzi7/ring_server",
+        "repo_dir": "/tmp/qnx-mcp-demo-z5822agv/ring_server",
         "finding_count": 16,
         "summary": {
           "by_severity": {
@@ -215,7 +215,7 @@
           },
           {
             "file": "Makefile",
-            "line": 11,
+            "line": 12,
             "snippet": "$(CC) $(CFLAGS) $< -o $@",
             "rule_id": "QNX8-SOCK-001",
             "severity": "error",
@@ -362,11 +362,11 @@
     {
       "tool": "qnx_port_audit",
       "arguments": {
-        "repo_dir": "/tmp/qnx-mcp-demo-2l6stzi7/ring_server"
+        "repo_dir": "/tmp/qnx-mcp-demo-z5822agv/ring_server"
       },
       "is_error": false,
       "response": {
-        "repo_dir": "/tmp/qnx-mcp-demo-2l6stzi7/ring_server",
+        "repo_dir": "/tmp/qnx-mcp-demo-z5822agv/ring_server",
         "finding_count": 0,
         "summary": {
           "by_severity": {},

@@ -10,7 +10,7 @@ By the end you will have an AI coding agent (Claude Code, Cursor, or VS Code Cop
 ```
  ┌──────────────────────┐  MCP / stdio   ┌───────────────────────────────┐   SSH / SCP   ┌──────────────────────────┐
  │ Claude Code / Cursor │ ─────────────► │ qnx-mcp (Python, this repo)   │ ────────────► │ QNX OS 8.0 in QEMU       │
- │ VS Code (any client) │ ◄───────────── │  porting KB (35 rules)        │ ◄──────────── │  pidin · slog2info       │
+ │ VS Code (any client) │ ◄───────────── │  porting KB (36 rules)        │ ◄──────────── │  pidin · slog2info       │
  └──────────────────────┘   JSON results │  static auditor · ELF check   │  structured   │  tracelogger · io-sock   │
                                          │  qnxsdp-env.sh → qcc/q++/make │  output       │  /data/qnx-mcp (workdir) │
                                          │  traceprinter (host)          │               └──────────────────────────┘
@@ -29,7 +29,7 @@ You will learn:
 | Marker | Meaning |
 |---|---|
 | ✅ **Verified** | Command and output were run and captured on the authoring host (Linux, no QNX needed). Output is pasted verbatim. |
-| 🧪 **Live** | Needs QNX SDP 8.0 + the QEMU VM. Responses are **real excerpts** from the reference run on 2026-11-29 (SDP 8.0 + patch set 8.0.6, x86_64 QEMU/TCG), taken from `docs/captures/verify_live_mcp.json` and `docs/captures/demo_port_loop.json`. Long fields are trimmed (`…`). PIDs, ports and timestamps will differ on your VM. `scripts/verify_live_mcp.py` captures *your* responses to `docs/captures/`. |
+| 🧪 **Live** | Needs QNX SDP 8.0 + the QEMU VM. Responses are **real excerpts** from the reference run on 2026-12-02 (SDP 8.0 + patch set 8.0.6, x86_64 QEMU/TCG), taken from `docs/captures/verify_live_mcp.json` and `docs/captures/demo_port_loop.json`. Long fields are trimmed (`…`). PIDs, ports and timestamps will differ on your VM. `scripts/verify_live_mcp.py` captures *your* responses to `docs/captures/`. |
 
 > **License note.** QNX's non-commercial license does not allow publishing comparative OS performance benchmarks. Nothing in this codelab, and nothing `qnx-mcp` returns, is a benchmark: the trace tool reports *structure* only (thread states, IPC counts, contention advisories).
 
@@ -186,7 +186,7 @@ Replace `/home/you/qnx-mcp` with your absolute checkout path.
 claude mcp add qnx-mcp -s project \
   -e QNX_SDP_DIR=$HOME/qnx800 \
   -- $HOME/qnx-mcp/.venv/bin/qnx-mcp
-claude mcp list        # qnx-mcp should show as connected
+claude mcp get qnx-mcp  # this server's status only (`claude mcp list` also prints your other servers)
 ```
 
 **Cursor**: `.cursor/mcp.json` in the project (or `~/.cursor/mcp.json` globally):
@@ -242,7 +242,7 @@ claude mcp list        # qnx-mcp should show as connected
   "target": { "endpoint": "root@127.0.0.1:2222", "reachable": true,
               "uname": { "raw": "QNX qnxmcp 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64", "sysname": "QNX",
                          "release": "8.0.0", "machine": "x86_64", "is_qnx8": true },
-              "remote_workdir": "/data/qnx-mcp", "remote_workdir_exists": false },
+              "remote_workdir": "/data/qnx-mcp", "remote_workdir_exists": true, "hint": null },
   "summary": { "host_sdp_ok": true, "target_ok": true, "target_is_qnx8": true, "ready": true }
 }
 ```
@@ -263,19 +263,19 @@ claude mcp list        # qnx-mcp should show as connected
   "elf_check": { "ok": true, "reason": "QNX ELF for x86_64", "elf": { "machine": "x86_64",
                  "interpreter": "/usr/lib/ldqnx-64.so.2", "note_owners": ["GNU", "QNX"], "is_qnx": true, "…": "…" } },
   "ok": true, "returncode": 0,
-  "stdout": "QNX 8.0 smoke OK: pid=958485 pulse_code=7 pulse_val=0x2026\n" }
+  "stdout": "QNX 8.0 smoke OK: pid=52174869 pulse_code=7 pulse_val=0x2026\n" }
 ```
 
 **`qnx_read_slog2(contains="hello_rt pulse verified")`** returns structured entries:
 
 ```json
 { "ok": true, "count": 1, "parsed_count": 1, "entries": [ {
-    "timestamp": "Nov 29 19:03:03.988", "buffer_set": "qnx_mcp_hello", "pid": 958485, "buffer": "smoke",
-    "severity": null, "severity_level": null, "code": 1,
+    "timestamp": "Dec 02 01:09:55.318", "buffer_set": "qnx_mcp_hello", "pid": 52174869, "buffer": "smoke",
+    "severity": "INFO", "severity_level": 5, "code": 1,
     "message": "hello_rt pulse verified: code=7 value=0x2026", "parsed": true } ] }
 ```
 
-`severity` is `null` here because this `slog2info` layout doesn't print it. It's filled in when your `slog2info` output includes it. Lines in a layout the parser doesn't recognize are returned as `{"raw": ..., "parsed": false}` rather than dropped.
+The tool runs `slog2info -S`, which prints each line's severity (`SLOG2_INFO`, `SLOG2_ERROR`, …), so `severity` is filled in and `min_severity` filters on it. On the reference VM, `qnx_read_slog2(min_severity="ERROR", tail=200)` returns exactly the 14 boot-time `SLOG2_ERROR` lines of `devb_eide`, with `unknown_severity_count: 0`. A line that still arrives without a severity is kept under `min_severity` and counted in `unknown_severity_count`; `keep_unknown_severity=false` drops such lines and reports `dropped_unknown_severity_count`. Lines in a layout the parser doesn't recognize are returned as `{"raw": ..., "parsed": false}` rather than dropped.
 
 ### 3.3 Verify everything at once, and capture your own evidence 🧪
 
@@ -294,13 +294,22 @@ Real output from the reference run (trimmed):
 === 2. qnx_qemu_status ===
   [PASS] io-sock running - ['163853 io-sock']
   [PASS] non-loopback interface up - lo0=['127.0.0.1'], vtnet0=['10.0.2.15']
+  [PASS] only the configured VM is described - vm_dir=/root/qnxvm-mcp, other VMs: 1 port(s), no details
 === 4. qnx_deploy_and_run hello_rt ===
-  [PASS] pulse round-trip printed - QNX 8.0 smoke OK: pid=958485 pulse_code=7 pulse_val=0x2026
+  [PASS] pulse round-trip printed - QNX 8.0 smoke OK: pid=52174869 pulse_code=7 pulse_val=0x2026
+=== 5. qnx_inspect_pidin ===
+  [PASS] full thread table parsed - 21 processes / 116 threads
+  [PASS] thread names, last CPU and runmasks parsed - procnto-smp-instr/idle_cpu_0 cpu=0 rmsk=0x00000001, …
+=== 6. qnx_read_slog2 ===
+  [PASS] slog2 severity read (slog2info -S) - INFO
+  [PASS] min_severity=ERROR filters on real severities - 14 entries at ERROR or worse
 === 7. qnx_capture_trace ===
-  [PASS] kernel events parsed - 24952 events, classes=['THREAD', 'KER_CALL', 'KER_EXIT', 'COMM', 'SYSTEM', 'INTERRUPT']
-  [PASS] structural advisories returned - MUTEX_CONTENTION, PRIORITY_INHERITANCE_BOOST, SCHEDULING_CHANGES
+  [PASS] kernel events parsed - 23623 events, classes=['THREAD', 'KER_CALL', 'KER_EXIT', 'COMM', 'SYSTEM', 'INTERRUPT']
+  [PASS] remote .kev removed after decoding
+  [PASS] no unparsed trace lines to speak of - 0
+  [PASS] structural advisories returned - NO_ISSUES
 raw fixtures saved to tests/fixtures/live
-live verification: 23 passed, 0 warnings, 0 failed
+live verification: 29 passed, 0 warnings, 0 failed
 ```
 
 Exit codes are 0 (all passed), 1 (a step failed, with the failing assertion printed), or 2 (environment not ready). On a host without the SDP or VM, it stops at step 1 with a diagnosis:
@@ -332,10 +341,11 @@ Run the whole loop as one repeatable script (it works on a scratch copy, so `sam
 
 ```json
 {
-  "finding_count": 15,
+  "finding_count": 16,
   "summary": {
-    "by_severity": { "info": 1, "error": 14 },
-    "by_rule": { "QNX8-AFFINITY-004": 4, "QNX8-EPOLL-002": 6, "QNX8-PRCTL-018": 3, "QNX8-QNXSOURCE-031": 1, "QNX8-SOCK-001": 1 }
+    "by_severity": { "info": 2, "error": 14 },
+    "by_rule": { "QNX8-AFFINITY-004": 4, "QNX8-EPOLL-002": 6, "QNX8-PRCTL-018": 3, "QNX8-QNXSOURCE-031": 1,
+                 "QNX8-SOCK-001": 1, "QNX8-SYSLOG-036": 1 }
   }
 }
 ```
@@ -346,6 +356,7 @@ Real findings, from the `--offline` demo run:
 ring_server.c:15  QNX8-QNXSOURCE-031   #define _GNU_SOURCE
 ring_server.c:24  QNX8-EPOLL-002       #include <sys/epoll.h>
 ring_server.c:25  QNX8-PRCTL-018       #include <sys/prctl.h>
+ring_server.c:27  QNX8-SYSLOG-036      #include <syslog.h>
 ring_server.c:44  QNX8-AFFINITY-004    cpu_set_t cpuset;
 ring_server.c:45  QNX8-AFFINITY-004    CPU_ZERO(&cpuset);
 ring_server.c:46  QNX8-AFFINITY-004    CPU_SET(0, &cpuset);
@@ -357,14 +368,14 @@ ring_server.c:70  QNX8-EPOLL-002       epoll_ctl(ep, EPOLL_CTL_ADD, g_sock, &ev)
 ring_server.c:72  QNX8-EPOLL-002       epoll_ctl(ep, EPOLL_CTL_ADD, g_stop_pipe[0], &ev);
 ring_server.c:77  QNX8-EPOLL-002       int n = epoll_wait(ep, events, 2, 1000);
 ring_server.c:117 QNX8-PRCTL-018       prctl(PR_SET_NAME, "ring_main");
-Makefile:11  QNX8-SOCK-001        $(CC) $(CFLAGS) $< -o $@
+Makefile:12  QNX8-SOCK-001        $(CC) $(CFLAGS) $< -o $@
 ```
 
 The missing `-lsocket` is a **project-level** check. The sources call socket APIs, no build file links `libsocket`, so the finding cites the Makefile's link line and gives the call site as evidence:
 
 ```json
 {
-  "file": "Makefile", "line": 11, "snippet": "$(CC) $(CFLAGS) $< -o $@",
+  "file": "Makefile", "line": 12, "snippet": "$(CC) $(CFLAGS) $< -o $@",
   "rule_id": "QNX8-SOCK-001", "severity": "error", "category": "networking",
   "title": "Missing -lsocket linker flag for QNX io-sock",
   "qnx8_fix": "Add `-lsocket` to LDLIBS/LDFLAGS, or `target_link_libraries(<tgt> PRIVATE socket)` in CMake.",
@@ -373,7 +384,7 @@ The missing `-lsocket` is a **project-level** check. The sources call socket API
 }
 ```
 
-The auditor strips C comments and ignores text inside string literals. The file's header comment mentions epoll and `sched_setaffinity()`, and log messages such as `"ring_server: epoll_create1 failed: %s"` contain API names; none of them produces a false positive. `syslog()` is not flagged: QNX 8.0's libc has it. The port moves logging to slog2 because slog2 is QNX's native system log, which `slog2info` and `qnx_read_slog2` read.
+The auditor strips C comments and ignores text inside string literals. The file's header comment mentions epoll and `sched_setaffinity()`, and log messages such as `"ring_server: epoll_create1 failed: %s"` contain API names; none of them produces a false positive. `#include <syslog.h>` gets a single `info` finding, `QNX8-SYSLOG-036`: QNX 8.0's libc has `syslog()`, so it would work, but slog2 is QNX's native system log, with real severities that `slog2info -S` and `qnx_read_slog2` read. The rule carries a `slog2_register` + `slog2f` example, and the port moves logging to slog2.
 
 ### 4.2 Look up the fix ✅
 
@@ -381,7 +392,7 @@ The auditor strips C comments and ignores text inside string literals. The file'
 
 ```json
 {
-  "query": "timerfd_create", "rule_count": 35, "match_count": 1,
+  "query": "timerfd_create", "rule_count": 36, "match_count": 1,
   "matches": [ {
     "id": "QNX8-TIMERFD-014", "title": "timerfd_create() is Linux-only",
     "category": "event-loop", "severity": "error",
@@ -418,7 +429,8 @@ Each compiler and linker diagnostic is parsed (`file`, `line`, `col`, `level`, `
 struct pollfd pfds[2] = { {.fd = g_sock, .events = POLLIN}, {.fd = g_stop_pipe[0], .events = POLLIN} };
 int n = poll(pfds, 2, 1000);
 
-/* QNX8-AFFINITY-004: cpu_set_t/sched_setaffinity -> runmask; new threads inherit it */
+/* QNX8-AFFINITY-004: cpu_set_t/sched_setaffinity -> runmask. In the receiver thread itself:
+   a runmask applies to the calling thread only. */
 #include <sys/neutrino.h>
 if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)RUNMASK_CPU0) == -1) { /* log via slog2 */ }
 
@@ -429,7 +441,11 @@ pthread_setname_np(pthread_self(), "ring_rx");
 slog2f(g_log, 2, SLOG2_INFO, "ring_server: rx #%d '%s'", g_received, buf);
 ```
 
-The receiver thread is created with `PTHREAD_EXPLICIT_SCHED`, `SCHED_RR`, priority 15, so you can see it in `pidin` as `15r`. QNX 8.0 removed Adaptive Partitioning (APS), so CPU budgeting is done with priorities, `SCHED_SPORADIC`, and runmasks (rule `QNX8-APS-003`).
+The receiver thread is created with `PTHREAD_EXPLICIT_SCHED`, `SCHED_RR`, priority 15, so you can see it in `pidin` as `15r`.
+
+> **A runmask mistake `pidin` caught.** Our first port called `ThreadCtl(_NTO_TCTL_RUNMASK)` once in `main()`, assuming the receiver would inherit it. `qnx_inspect_pidin` showed `ring_rx` with `runmask: "0x00000003"`, last on CPU 1. A new thread starts with its creator's *inherit mask*, not its runmask. Setting the runmask in the receiver, as the Linux code does with `sched_setaffinity()`, gives `0x00000001`. (`_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT` sets the calling thread's runmask *and* the inherit mask that threads it creates later start with.)
+
+QNX 8.0 removed Adaptive Partitioning (APS), so CPU budgeting is done with priorities, `SCHED_SPORADIC`, and runmasks (rule `QNX8-APS-003`).
 
 **Makefile patch** (real diff of the build lines):
 
@@ -445,33 +461,37 @@ The receiver thread is created with `PTHREAD_EXPLICIT_SCHED`, `SCHED_RR`, priori
 
 After the patch, `qnx_port_audit` on the ported tree reports **0 findings**, and `qnx_compile` returns `ok: true` with a QNX x86_64 ELF (iteration 3).
 
+If your port keeps the Linux code under `#ifdef __linux__` (as the bundled prompt asks), the audit still lists those lines, but as `info`, with `"not_compiled_on_qnx": true` and their `original_severity`: QNX never compiles them. The auditor follows `#if`/`#ifdef`/`#elif`/`#else` nesting; a condition it can't decide is audited at full severity. `QNX8-LINUXGUARD-035` flags an `#ifdef __linux__` only when its `#if` chain has no explicit QNX branch such as `#elif defined(__QNX__)`.
+
 > **Makefile gotcha we hit while building this codelab:** writing `CC ?= qcc ...` does **not** work. GNU make predefines `CC = cc`, so `?=` never assigns, and the "QNX" build silently uses the host compiler (which *has* `<sys/epoll.h>`). Use `CC := qcc -Vgcc_ntox86_64`.
 
 ### 4.4 Run it live and verify 🧪
 
 ```text
 qnx_deploy_and_run(local_binary=<artifact>, args=["-n","5","-i","50"])
-  → returncode 0, stdout "ring_server on QNX: port=33670 runmask=0x1 sent=5 received=5 OK\n"
+  → returncode 0, stdout "ring_server on QNX: port=23617 runmask=0x1 sent=5 received=5 OK\n"
 
 qnx_deploy_and_run(local_binary=<artifact>, args=["-n","3","-i","200","-H","5000"], background=true)
-  → { "ok": true, "stage": "spawn", "pid": 2158613, "output_file": "/data/qnx-mcp/ring_server.out" }
+  → { "ok": true, "stage": "spawn", "pid": 52781077, "output_file": "/data/qnx-mcp/ring_server.out" }
 
-qnx_inspect_pidin(pid=2158613)
+qnx_inspect_pidin(pid=52781077)
   → { "ok": true, "count": 2, "summary": { "thread_count": 2, "process_count": 1,
                                            "states": { "NANOSLEEP": 1, "SIGWAITINFO": 1 } },
       "threads": [
-        { "pid": 2158613, "tid": 1, "name": "ring_server", "priority": "10r", "priority_num": 10,
-          "policy": "RR", "state": "NANOSLEEP",   "blocked_on": "" },
-        { "pid": 2158613, "tid": 2, "name": "ring_server", "priority": "15r", "priority_num": 15,
-          "policy": "RR", "state": "SIGWAITINFO", "blocked_on": "" } ] }
+        { "pid": 52781077, "tid": 1, "name": "ring_server", "thread_name": "ring_main", "priority": "10r",
+          "priority_num": 10, "policy": "RR", "state": "NANOSLEEP", "last_cpu": 1, "blocked_on": "",
+          "runmask": "0x00000003", "inherit_mask": "0x00000003", "runmask_cpus": [0, 1] },
+        { "pid": 52781077, "tid": 2, "name": "ring_server", "thread_name": "ring_rx", "priority": "15r",
+          "priority_num": 15, "policy": "RR", "state": "SIGWAITINFO", "last_cpu": 0, "blocked_on": "",
+          "runmask": "0x00000001", "inherit_mask": "0x00000003", "runmask_cpus": [0] } ] }
 
 qnx_read_slog2(buffer_filter="ring_server", tail=20)
-  → entries[].message: "ring_server: started pid=2158613 port=31432 runmask=0x1 count=3",
+  → entries[].severity "INFO"; entries[].message: "ring_server: started pid=52781077 port=61501 runmask=0x1 count=3",
                        "ring_server: rx #1 'ring 0'", "ring_server: rx #2 'ring 1'", "ring_server: rx #3 'ring 2'",
                        "ring_server: holding 5000 ms for inspection", "ring_server: done sent=3 received=3"
 ```
 
-The datagrams travel through **io-sock** on the loopback interface, which is why the link needs `-lsocket`. Thread 2 is the receiver, at the explicit `SCHED_RR` priority 15 the port sets (`15r`).
+The datagrams travel through **io-sock** on the loopback interface, which is why the link needs `-lsocket`. `ring_rx` is the receiver: explicit `SCHED_RR` priority 15 (`15r`), runmask `0x00000001` (`runmask_cpus: [0]`) and last seen on CPU 0, the QNX equivalent of the Linux code's `sched_setaffinity()` to CPU 0. `ring_main` keeps the default runmask.
 
 ---
 
@@ -479,18 +499,20 @@ The datagrams travel through **io-sock** on the loopback interface, which is why
 
 ### 5.1 `qnx_inspect_pidin`
 
-`pidin -F '%a %b %N %p %J %B'` is parsed into rows and summarized:
+`pidin -F '%a %b %N %h %p %J %l %B %i'` (process name, thread name, priority, state, last CPU, blocked-on, runmask and inherit mask) is parsed into rows and summarized:
 
 ```json
-{ "ok": true, "count": 15, "summary": { "thread_count": 15, "process_count": 1,
-                                        "states": { "RECEIVE": 7, "INTR": 4, "RUNNING": 2, "READY": 1, "NANOSLEEP": 1 } },
-  "threads": [ { "pid": 1, "tid": 1, "name": "procnto-smp-instr", "priority": "0f", "priority_num": 0,
-                 "policy": "FIFO", "state": "RUNNING", "blocked_on": "" },
-               { "pid": 1, "tid": 2, "name": "procnto-smp-instr", "priority": "0f", "priority_num": 0,
-                 "policy": "FIFO", "state": "READY", "blocked_on": "" }, "…" ] }
+{ "ok": true, "count": 16, "summary": { "thread_count": 16, "process_count": 1,
+                                        "states": { "RECEIVE": 7, "INTR": 4, "RUNNING": 2, "READY": 1, "NANOSLEEP": 1, "???": 1 } },
+  "threads": [ { "pid": 1, "tid": 1, "name": "procnto-smp-instr", "thread_name": "idle_cpu_0", "priority": "0f",
+                 "priority_num": 0, "policy": "FIFO", "state": "RUNNING", "last_cpu": 0, "blocked_on": "",
+                 "runmask": "0x00000001", "inherit_mask": "0x00000003", "runmask_cpus": [0] },
+               { "pid": 1, "tid": 2, "name": "procnto-smp-instr", "thread_name": "idle_cpu_1", "priority": "0f",
+                 "priority_num": 0, "policy": "FIFO", "state": "READY", "last_cpu": 1, "blocked_on": "",
+                 "runmask": "0x00000002", "inherit_mask": "0x00000003", "runmask_cpus": [1] }, "…" ] }
 ```
 
-That's `qnx_inspect_pidin(process_filter="procnto")` on the reference VM. Unfiltered, the same VM shows 21 processes and 114 threads. Policy letters map as `f`=FIFO, `r`=RR, `o`=OTHER, `s`=SPORADIC. Filter with `process_filter` (a name substring) or `pid`.
+That's `qnx_inspect_pidin(process_filter="procnto")` on the reference VM. Unfiltered, the same VM shows 21 processes and 116 threads. Policy letters map as `f`=FIFO, `r`=RR, `o`=OTHER, `s`=SPORADIC. Filter with `process_filter` (a substring of the process *or* thread name, e.g. `"ring_rx"`) or `pid`. Columns are cut where `pidin`'s header puts them, because thread names can contain spaces (`io-sock main`); `runmask_cpus` decodes the runmask, and `last_cpu` is `null` when `pidin` reports no CPU (`65535`).
 
 ### 5.2 `qnx_capture_trace`
 
@@ -498,41 +520,58 @@ That's `qnx_inspect_pidin(process_filter="procnto")` on the reference VM. Unfilt
 qnx_capture_trace(command="/data/qnx-mcp/hello_rt", duration_s=2)
 ```
 
-On the target, the tool starts `tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev`, runs your command, and waits for the logger to finish. It then pulls the `.kev` file to `~/.cache/qnx-mcp/traces/` (over `ssh cat`, so no sftp-server is needed) and decodes it with the **host** `traceprinter` from SDP 8.0. If the host has no `traceprinter`, it falls back to the copy in the target image. The result is a **structural** summary:
+On the target, the tool starts `tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev`, runs your command, and waits for the logger to finish. It then pulls the `.kev` file to `~/.cache/qnx-mcp/traces/` (over `ssh cat`, so no sftp-server is needed), decodes it with the **host** `traceprinter` from SDP 8.0 (falling back to the copy in the target image), and deletes the `.kev` from the guest's small `/data` (`remote_kev_removed: true`). The result is a **structural** summary:
 
 ```json
-{ "ok": true, "decoder": "host traceprinter (QNX SDP 8.0)", "command_exit_code": 0, "kev_bytes": 954618,
+{ "ok": true, "decoder": "host traceprinter (QNX SDP 8.0)", "command_exit_code": 0, "kev_bytes": 911978,
+  "remote_kev_removed": true,
   "summary": {
     "header": { "sysname": "QNX", "nodename": "qnxmcp", "sys_release": "8.0.0", "machine": "x86pc", "cpu_num": "2",
                 "tracelogger_args": "tracelogger -w -s 3 -f /data/qnx-mcp/qnxmcp_trace.kev" },
-    "event_count": 24952,
-    "event_classes": { "THREAD": 11279, "KER_CALL": 4216, "KER_EXIT": 4194, "COMM": 2628, "SYSTEM": 1850,
-                       "INTERRUPT": 461, "CONTROL": 184, "PROCESS": 140 },
-    "process_count": 26, "thread_count": 128, "focus_pids": [1146903],
-    "thread_state_transitions": { "RUNNING": 4384, "READY": 3572, "INTR": 1187, "RECEIVE": 1000, "REPLY": 749,
-                                  "MUTEX": 48, "…": "…" },
-    "threads": [ { "pid": 1146903, "tid": 1, "process": "data/qnx-mcp/hello_rt", "thread_name": "mcp_smoke_rt",
-                   "states": { "RUNNING": 104, "READY": 103, "REPLY": 70 }, "priorities_seen": [10, 20], "focus": true },
+    "event_count": 23623,
+    "event_classes": { "THREAD": 10351, "KER_CALL": 4171, "KER_EXIT": 4153, "COMM": 2597, "SYSTEM": 1646,
+                       "INTERRUPT": 391, "CONTROL": 173, "PROCESS": 141 },
+    "process_count": 26, "thread_count": 129, "focus_pids": [52408343],
+    "thread_state_transitions": { "RUNNING": 4008, "READY": 3202, "INTR": 1013, "RECEIVE": 984, "REPLY": 750,
+                                  "MUTEX": 44, "…": "…" },
+    "threads": [ { "pid": 52408343, "tid": 1, "process": "data/qnx-mcp/hello_rt", "thread_name": "mcp_smoke_rt",
+                   "states": { "RUNNING": 99, "READY": 98, "REPLY": 70 }, "priorities_seen": [10, 20],
+                   "policies_seen": ["RR"], "cpus_seen": [0, 1], "runmask_calls": [], "cpus_after_runmask": null,
+                   "sched_set_calls": [], "focus": true },
                  "…" ],
-    "ipc": { "sends": 748, "receives": 942, "replies": 663, "pulses": 586, "message_kernel_calls": { "…": "…" } },
-    "synchronization": { "mutex_block_transitions": 48, "condvar_wait_transitions": 50,
+    "ipc": { "sends": 749, "receives": 926, "replies": 664, "pulses": 532, "message_kernel_calls": { "…": "…" } },
+    "synchronization": { "mutex_block_transitions": 44, "condvar_wait_transitions": 50,
                          "threads_blocked_on_mutex": [ { "thread": "system/bin/io-sock tid 20 (pf purge)", "count": 29 }, "…" ] },
+    "advisory_scope": "focus",
     "advisories": [
-      { "level": "warning", "code": "MUTEX_CONTENTION", "rule_id": "QNX8-PIMUTEX-030",
-        "message": "48 transitions into the MUTEX-blocked state across 8 thread(s): system/bin/io-sock tid 20 (pf purge), … QNX mutexes are priority-inheriting by default; …" },
-      { "level": "info", "code": "PRIORITY_INHERITANCE_BOOST",
-        "message": "Threads changed priority while other threads were mutex-blocked, … data/qnx-mcp/hello_rt tid 1 (mcp_smoke_rt) ran at priorities [10, 20]." },
-      { "level": "info", "code": "SCHEDULING_CHANGES", "message": "The workload changed scheduling parameters … during the trace …" } ],
+      { "level": "info", "code": "NO_ISSUES",
+        "message": "No mutex blocking or priority-inverted send chains were observed in the focus process." } ],
+    "system_advisories": [
+      { "level": "info", "code": "MUTEX_CONTENTION", "rule_id": "QNX8-PIMUTEX-030",
+        "message": "44 transitions into the MUTEX-blocked state across 4 thread(s): system/bin/io-sock tid 20 (pf purge), … QNX mutexes are priority-inheriting by default; …" },
+      { "level": "info", "code": "PRIORITY_INHERITANCE_BOOST", "message": "Threads changed priority while other threads were mutex-blocked, …" },
+      { "level": "info", "code": "SCHEDULING_CHANGES", "message": "The workload changed scheduling parameters or thread control settings during the trace …" } ],
+    "unparsed_lines": 0, "detail_lines": 18969,
     "license_note": "Structural summary only: no timing, latency or throughput figures are computed or reported (QNX non-commercial license: no comparative performance benchmarks)." } }
 ```
 
+`advisories` are about the **focus** process (the command's program, or `focus=`); what other processes did during the capture goes to `system_advisories`, always at `info` level, so io-sock's own mutex traffic is never presented as a problem in your program. Kernel-call events carry no caller pid/tid, so the parser attributes each one to the thread `RUNNING` on that CPU. For the ported `ring_server` (`demo_port_loop.py` step 10) that shows the pinning directly:
+
+```json
+{ "thread_name": "ring_rx", "priorities_seen": [15], "policies_seen": ["RR"], "cpus_seen": [0],
+  "runmask_calls": [ { "mask": "0x1", "ret": 0 } ], "cpus_after_runmask": [0], "sched_set_calls": [], "focus": true }
+```
+
+`unparsed_lines` counts only lines that fit no known shape; message payloads and argument details (`rmsg[0]:…`, `itime->…`) are counted as `detail_lines`.
+
 | Advisory code | Fires when | What to do |
 |---|---|---|
-| `MUTEX_CONTENTION` | threads entered the MUTEX-blocked state | shorten critical sections; keep QNX's default priority inheritance (`QNX8-PIMUTEX-030`) |
+| `MUTEX_CONTENTION` | threads entered the MUTEX-blocked state (`warning` for the focus process) | shorten critical sections; keep QNX's default priority inheritance (`QNX8-PIMUTEX-030`) |
 | `PRIORITY_INHERITANCE_BOOST` | a thread ran at several priorities while others were mutex-blocked | expected PI behavior; confirms an owner was boosted |
 | `HIGH_PRIORITY_CLIENT_BLOCKED` | a priority ≥ 50 thread went SEND/REPLY-blocked | QNX servers inherit client priority on `MsgReceive()`; make sure the server isn't blocked on lower-priority work |
 | `CONDVAR_HEAVY` | many CONDVAR waits | consider pulses or message passing for hand-offs |
-| `SCHEDULING_CHANGES` | `SchedSet`/`ThreadCtl` calls during the trace | double-check runmasks and priorities with `pidin` |
+| `SCHEDULING_CHANGES` | a `ThreadCtl(_NTO_TCTL_RUNMASK)` or `SchedSet` call during the trace | check `threads[].runmask_calls` / `sched_set_calls`, then `runmask_cpus` and priority in `qnx_inspect_pidin` |
+| `NO_ISSUES` | none of the above in the focus process | nothing to do |
 | `NO_EVENTS` | nothing decoded | check `tracelogger` is in the image and the traceprinter version matches the target |
 
 The unit test `test_summary_contains_no_timing_or_benchmark_figures` checks that the summary never contains latency, throughput, or duration figures.
@@ -549,7 +588,18 @@ The unit test `test_summary_contains_no_timing_or_benchmark_figures` checks that
 /mcp__qnx-mcp__port_linux_project_to_qnx /home/you/myproject
 ```
 
-It instructs the agent to run env check → audit → lookup → patch (keeping `#ifdef __linux__` paths) → compile until clean → deploy → verify with `pidin` and `slog2` → report rule IDs fixed and the live evidence.
+The agent edits the project in place, so point it at a copy. To try it on this codelab's sample:
+
+```bash
+mkdir -p ~/qnx-demo && cp -r samples/linux_port_demo ~/qnx-demo/ring_server
+cd ~/qnx-demo && claude        # then type the slash command below
+```
+
+```
+/mcp__qnx-mcp__port_linux_project_to_qnx /home/you/qnx-demo/ring_server
+```
+
+It instructs the agent to run env check → audit → **compile the unmodified project once**, so the real `qcc`/linker errors and their rule IDs are on the table → lookup → patch (keeping `#ifdef __linux__` paths, and moving `syslog()`/`printf` diagnostics to `slog2_register` + `slog2f` with `-lslog2`) → compile until clean → deploy → verify with `pidin` (thread names, priorities, runmasks) and `slog2` → report rule IDs fixed and the live evidence. The server's instructions also tell the agent to prefer qnx-mcp tools and not to deploy ad-hoc probe binaries: "does QNX 8.0 have X?" is a `qnx_lookup_porting_rule` question.
 
 ### 6.2 CMake toolchain ✅
 
@@ -576,8 +626,8 @@ The generated file sets `CMAKE_SYSTEM_NAME QNX` and uses `qcc`/`q++` with `CMAKE
 | Symptom | Cause | Fix |
 |---|---|---|
 | `QNX SDP environment script not found at …/qnxsdp-env.sh` | SDP not installed or not where expected | Install SDP 8.0; set `QNX_SDP_DIR` in the MCP `env` block |
-| `ssh: connect to host 127.0.0.1 port 2222: Connection refused` | VM not booted, or it forwards a different port | Run `qnx_qemu_status`. It lists host QEMU processes and their `hostfwd` ports. Set `QNX_SSH_PORT` accordingly |
-| `Permission denied (publickey)` | Wrong key, or the image was built with a different `--ssh-ident` | Use the key the bootstrap printed (`QNX_SSH_KEY=~/.ssh/qnxvm_ed25519`), or rebuild with `FORCE_REBUILD=1` |
+| `ssh: connect to host 127.0.0.1 port 2222: Connection refused` | VM not booted, or it forwards a different port | Run `qnx_qemu_status`. It describes the QEMU process that forwards the configured port (`host_qemu_processes`, `vm_dir`); other VMs on the host appear only as their SSH ports in `other_qemu_ssh_ports`. If yours is one of those, set `QNX_SSH_PORT` accordingly |
+| `Permission denied (publickey)` | Wrong key, or the image was built with a different `--ssh-ident` | `qnx-mcp` already uses the bootstrap's `~/.ssh/qnxvm_ed25519` when it exists, and `qnx_env_check` → `target.hint` names the key it tried. If you set `QNX_SSH_KEY`, it must be that key; otherwise rebuild the image with `FORCE_REBUILD=1` |
 | `kex_exchange_identification: read: Connection reset by peer` | No sshd listening in the guest (QEMU accepts, then resets) | The stock sshd crashes at boot. Use the bootstrap's image (Step 1.3), and check `/tmp/sshd.log` and `pidin \| grep sshd` on the serial console |
 | `Memory fault (core dumped)` after `---> Starting sshd` at boot | Stock sshd vs. RSA host key (expected) | Harmless with the bootstrap's image: the next line, `Starting sshd (qnx-mcp …)`, brings up the working one |
 | QSC: `"allrepos" is null` | Package metadata never fetched | `qnxsoftwarecenter_clt … -mirror` (Step 1.2) |
