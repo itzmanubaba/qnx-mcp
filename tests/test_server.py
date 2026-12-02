@@ -289,4 +289,6 @@ def test_port_prompt_compiles_before_patching_and_moves_logging_to_slog2():
     text = server.port_linux_project_to_qnx("/src/app")
     assert text.index("2b.") < text.index("4. Patch") and "UNMODIFIED" in text
     assert "slog2_register + slog2f" in text and "probe" in text
-    assert "probe" in server.INSTRUCTIONS and "slog2" in server.INSTRUCTIONS
+    assert "calling thread" in text and "0 error-severity" in text
+    assert "background=true" in text and "qnx_capture_trace" in text and "avoid shell" in text
+    assert "probe" in server.INSTRUCTIONS and "slog2" in server.INSTRUCTIONS and "avoid shell" in server.INSTRUCTIONS

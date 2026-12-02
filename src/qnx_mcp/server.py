@@ -61,7 +61,8 @@ INSTRUCTIONS = (
     "-> qnx_deploy_and_run -> verify with qnx_inspect_pidin and qnx_read_slog2. QNX 8.0 facts: io-sock needs "
     "-lsocket; epoll/eventfd/signalfd/timerfd do not exist; APS was removed (use priorities, SCHED_SPORADIC, "
     "runmasks via ThreadCtl(_NTO_TCTL_RUNMASK)); syslog() works but slog2 (slog2_register + slog2f, -lslog2) "
-    "is the native log. Prefer qnx-mcp tools; do not deploy ad-hoc probe binaries to the guest."
+    "is the native log. Prefer qnx-mcp tools and direct file read/edit tools; avoid shell detours and "
+    "do not deploy ad-hoc probe binaries to the guest."
 )
 
 try:
@@ -538,6 +539,8 @@ PORT_PROMPT = """You are porting the Linux C/C++ project at `{project_dir}` to Q
 using the qnx-mcp tools.
 
 Follow this loop and do not skip verification:
+Use file read/edit tools and qnx-mcp tools directly (avoid shell commands unless strictly needed, and never
+write or deploy probe binaries).
 
 1. `qnx_env_check` — confirm `summary.ready` is true (SDP 8.0 on host, QNX 8.0 target reachable).
 2. `qnx_port_audit(repo_dir="{project_dir}")` — list every finding with file:line. Group by rule_id.
@@ -548,20 +551,25 @@ Follow this loop and do not skip verification:
 4. Patch the code with QNX 8.0-correct replacements. Keep Linux behaviour behind `#ifdef __linux__`
    and add `#elif defined(__QNX__)` branches. Key QNX 8.0 rules:
    - epoll/eventfd/signalfd/timerfd -> poll()/self-pipe/sigwaitinfo()/timer_create()+SIGEV_PULSE
-   - sched_setaffinity/cpu_set_t -> ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask)
+   - sched_setaffinity/cpu_set_t -> ThreadCtl(_NTO_TCTL_RUNMASK, (void *)(uintptr_t)mask) in the thread
+     being pinned (a runmask applies to the calling thread only)
    - Adaptive Partitioning (APS) is REMOVED in QNX 8.0 -> priorities, SCHED_SPORADIC, runmasks
    - sockets need `-lsocket` (io-sock); slog2 needs `-lslog2`; add -D_QNX_SOURCE
    - syslog()/printf diagnostics -> slog2_register + slog2f, link -lslog2 (QNX's native log, read by
      `qnx_read_slog2`)
    - compile with `qcc -Vgcc_nto{arch}`
 5. `qnx_compile(project_dir="{project_dir}")` — if it fails, read `diagnostics[].rule_ids` and `porting_hints`,
-   fix, and repeat until `ok` is true. Use `artifacts[]` to find the produced QNX ELF.
+   fix, and repeat until `ok` is true. Re-run `qnx_port_audit(repo_dir="{project_dir}")` to confirm
+   0 error-severity findings remain. Use `artifacts[]` to find the produced QNX ELF.
 6. `qnx_deploy_and_run(local_binary=<artifact>{binary_hint})` — check exit code and stdout.
    For long-running programs pass `background=true`.
-7. Verify on target: `qnx_inspect_pidin(process_filter=<program name>)` for thread names, priorities, states,
-   last CPU and runmasks, and `qnx_read_slog2(contains=<program name>)` for its log lines. Optionally
-   `qnx_capture_trace` for a structural scheduling summary of the program's threads (CPUs, policies, runmask
-   calls); never report it as a performance benchmark.
+7. Verify on target: if the program already exited in step 6, start a brief hold run with
+   `qnx_deploy_and_run(..., background=true)` (passing its hold flag such as `args=["-H", "5000"]` if
+   supported) before calling `qnx_inspect_pidin(process_filter=<program name>)` so live thread names,
+   priorities, states, last CPU and runmasks are captured; call `qnx_read_slog2(buffer_filter=<program name>)`
+   (or `contains=<program name>`) for its log lines and severities; and call `qnx_capture_trace` on the remote
+   binary for a structural scheduling summary of the program's threads (CPUs, policies, runmask calls,
+   cpus_after_runmask) — never report timing or performance benchmark figures.
 8. Finish with a short report: findings fixed (rule IDs), files changed, compile result, and the live evidence.
 """
 

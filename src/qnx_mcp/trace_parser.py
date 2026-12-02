@@ -166,7 +166,7 @@ def summarize_trace(
     comm: Counter = Counter()
     # Kernel-call events carry no pid/tid of the caller: the caller is the thread RUNNING on that CPU.
     running: dict[int, tuple[int, int]] = {}
-    pending: dict[int, tuple[str, dict]] = {}
+    pending: dict[int, tuple[str, dict, tuple[int, int]]] = {}
 
     for e in events:
         pid, tid = _int(e.args.get("pid")), _int(e.args.get("tid"))
@@ -198,11 +198,16 @@ def summarize_trace(
                     target = t["sched_set_calls"]
                 if rec is not None and len(target) < _MAX_CALLS_PER_THREAD:
                     target.append(rec)
-                    pending[e.cpu] = (call, rec)
+                    pending[e.cpu] = (call, rec, caller)
         elif e.cls == "KER_EXIT":
             p = pending.pop(e.cpu, None)
             if p and p[0] == e.name.split("/")[0]:
-                p[1]["ret"] = _signed32(_int(e.args.get("ret_val")))
+                ret = _signed32(_int(e.args.get("ret_val")))
+                p[1]["ret"] = ret
+                if p[0] == "THREAD_CTL":
+                    # Inside THREAD_CTL on another CPU, procnto can log THRUNNING on the old CPU before
+                    # KER_EXIT + SEND_IPI(RESCHED_PREEMPT) migrates the thread; count CPUs after exit.
+                    per_thread[p[2]]["cpus_after_runmask"] = set() if ret == 0 else None
         elif e.cls == "COMM":
             comm[e.name] += 1
         st = _state_of(e)

@@ -59,7 +59,7 @@ AI coding agents (Claude Code, Cursor, VS Code Copilot, JetBrains Junie, Windsur
 | 10 | `qnx_qemu_status` | none | The QEMU process forwarding the configured SSH port (`vm_dir`, `hostfwd` ports; other VMs only as `other_qemu_ssh_ports`), SSH reachability, `uname`, `/data` free space, `ifconfig` interfaces, io-sock running |
 
 **Resources:** `qnx://porting-guide` (Markdown, all 36 rules) · `qnx://toolchain/x86_64` · `qnx://toolchain/aarch64le`
-**Prompt:** `port_linux_project_to_qnx(project_dir, arch, binary_name)`: audit → compile the unmodified project (real `qcc` diagnostics → rule IDs) → patch (incl. `syslog` → slog2) → compile until clean → deploy → verify with `pidin` + `slog2`.
+**Prompt:** `port_linux_project_to_qnx(project_dir, arch, binary_name)`: audit → compile the unmodified project (real `qcc` diagnostics → rule IDs) → patch (incl. `syslog` → slog2) → compile until clean + re-audit (0 errors) → deploy → verify with `pidin` + `slog2` + `trace`.
 
 ## Quick start
 

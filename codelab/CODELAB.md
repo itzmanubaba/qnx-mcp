@@ -42,7 +42,7 @@ You will learn:
 ```bash
 sudo apt-get update
 sudo apt-get install -y qemu-system-x86 openssh-client python3-venv make git
-ls -l /dev/kvm   # optional: KVM is optional; without it QEMU uses TCG emulation
+ls -l /dev/kvm   # KVM is optional; without it QEMU uses TCG emulation
 ```
 
 ### 1.2 Install QNX SDP 8.0 (headless) ✅
@@ -599,7 +599,7 @@ cd ~/qnx-demo && claude        # then type the slash command below
 /mcp__qnx-mcp__port_linux_project_to_qnx /home/you/qnx-demo/ring_server
 ```
 
-It instructs the agent to run env check → audit → **compile the unmodified project once**, so the real `qcc`/linker errors and their rule IDs are on the table → lookup → patch (keeping `#ifdef __linux__` paths, and moving `syslog()`/`printf` diagnostics to `slog2_register` + `slog2f` with `-lslog2`) → compile until clean → deploy → verify with `pidin` (thread names, priorities, runmasks) and `slog2` → report rule IDs fixed and the live evidence. The server's instructions also tell the agent to prefer qnx-mcp tools and not to deploy ad-hoc probe binaries: "does QNX 8.0 have X?" is a `qnx_lookup_porting_rule` question.
+It instructs the agent to run env check → audit → **compile the unmodified project once**, so the real `qcc`/linker errors and their rule IDs are on the table → lookup → patch (keeping `#ifdef __linux__` paths, pinning runmasks in the target thread itself, and moving `syslog()`/`printf` diagnostics to `slog2_register` + `slog2f` with `-lslog2`) → compile until clean and re-audit to confirm 0 error-severity findings → deploy → verify live with `pidin` (starting a short background hold run when needed so thread names, priorities and runmasks are captured), `slog2`, and a structural `qnx_capture_trace` summary → report rule IDs fixed and the live evidence. The server's instructions also tell the agent to prefer qnx-mcp and direct file tools, avoid shell detours, and not deploy ad-hoc probe binaries: "does QNX 8.0 have X?" is a `qnx_lookup_porting_rule` question.
 
 ### 6.2 CMake toolchain ✅
 

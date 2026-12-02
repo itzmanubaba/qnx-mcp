@@ -85,3 +85,38 @@ def test_payload_and_detail_lines_are_not_unparsed():
     """A healthy capture once reported thousands of 'unparsed' lines: they were message payloads and details."""
     s = summarize_traceprinter_text(_ring_server_trace(), focus="ring_server")
     assert s["unparsed_lines"] <= 5 and s["detail_lines"] > 1000
+
+
+def test_cpus_after_runmask_starts_after_ker_exit_when_migrating_cpus():
+    """When a thread calls ThreadCtl(_NTO_TCTL_RUNMASK) on CPU 1, procnto can log THRUNNING on CPU 1
+    before KER_EXIT + SEND_IPI migrates it to CPU 0; cpus_after_runmask must only count CPUs after KER_EXIT."""
+    trace = """\
+ -- KERNEL EVENTS --
+t:0x1000 CPU:00 PROCESS :PROCCREATE_NAME
+                       pid:500
+                      name:data/qnx-mcp/ring_server
+t:0x1001 CPU:01 PROCESS :PROCTHREAD_NAME
+                       pid:500
+                       tid:2
+                      name:ring_rx
+t:0x1002 CPU:01 THREAD  :THRUNNING     pid:500 tid:2 priority:15 policy:2
+t:0x1003 CPU:01 KER_CALL:THREAD_CTL/52
+                       cmd:0x00000004
+                    data_p:0x0000000000000001
+t:0x1004 CPU:01 THREAD  :THREADY       pid:500 tid:2 priority:15 policy:2
+t:0x1005 CPU:01 THREAD  :THRUNNING     pid:500 tid:2 priority:15 policy:2
+t:0x1006 CPU:01 KER_EXIT:THREAD_CTL/52 ret_val:0x00000000 empty:0x00000000
+t:0x1007 CPU:01 THREAD  :THREADY       pid:500 tid:2 priority:15 policy:2
+t:0x1008 CPU:00 THREAD  :THRUNNING     pid:500 tid:2 priority:15 policy:2
+"""
+    s = summarize_traceprinter_text(trace, focus="ring_server")
+    rx = next(t for t in s["threads"] if t["thread_name"] == "ring_rx")
+    assert rx["cpus_seen"] == [0, 1]
+    assert rx["runmask_calls"] == [{"mask": "0x1", "ret": 0}]
+    assert rx["cpus_after_runmask"] == [0]
+
+    failed = trace.replace("ret_val:0x00000000", "ret_val:0xffffffff")
+    sf = summarize_traceprinter_text(failed, focus="ring_server")
+    rxf = next(t for t in sf["threads"] if t["thread_name"] == "ring_rx")
+    assert rxf["runmask_calls"] == [{"mask": "0x1", "ret": -1}]
+    assert rxf["cpus_after_runmask"] is None

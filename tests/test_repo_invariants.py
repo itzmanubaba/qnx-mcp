@@ -170,3 +170,9 @@ def test_readme_live_counts_match_the_published_captures():
         passed = sum(r["status"] == "PASS" for r in results)
         quoted = set(re.findall(rf"`{script}\.py` (\d+)/(\d+)", readme))
         assert quoted == {(str(passed), str(len(results)))}, (script, quoted, passed, len(results))
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)
+def test_docs_have_no_optional_stutter(doc):
+    """CODELAB.md:45 once had '# optional: KVM is optional' after a wording edit."""
+    assert "# optional: KVM is optional" not in doc.read_text()
