@@ -77,6 +77,7 @@ Severity = Literal[tuple(SLOG2_SEVERITIES)]  # type: ignore[valid-type]
 NonEmpty = Annotated[str, Field(min_length=1, max_length=4096)]
 
 ELF_MAGIC = b"\x7fELF"
+_ARTIFACT_SKIP_PARTS = {"CMakeFiles", ".git", ".venv", "venv", "__pycache__"}
 
 
 def _existing_dir(p: str) -> Path:
@@ -92,6 +93,8 @@ def _find_elf_artifacts(root: Path, since: float, arch: str, limit: int = 20) ->
         if len(out) >= limit:
             break
         try:
+            if _ARTIFACT_SKIP_PARTS.intersection(f.relative_to(root).parts):
+                continue
             if not f.is_file() or f.stat().st_mtime < since - 1 or f.suffix in (".o", ".a"):
                 continue
             with open(f, "rb") as fh:
@@ -583,7 +586,7 @@ def port_linux_project_to_qnx(project_dir: str, arch: str = "x86_64", binary_nam
     return PORT_PROMPT.format(project_dir=project_dir, arch=arch, binary_hint=hint)
 
 
-def main() -> None:
+def _run_mcp_stdio() -> None:
     logging.basicConfig(
         stream=sys.stderr,
         level=os.environ.get("QNX_MCP_LOG_LEVEL", "WARNING").upper(),
@@ -591,6 +594,16 @@ def main() -> None:
     )
     log.info("qnx-mcp %s starting (sdp=%s, target=%s)", __version__, CFG.sdp_dir, CFG.endpoint)
     mcp.run()
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = sys.argv[1:] if argv is None else list(argv)
+    if not args:
+        _run_mcp_stdio()
+        return
+    from .cli import run_cli
+
+    raise SystemExit(run_cli(args))
 
 
 if __name__ == "__main__":

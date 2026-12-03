@@ -901,9 +901,17 @@ def _file_kind(path: Path) -> str | None:
     return None
 
 
+def _is_skipped_dir(part: str) -> bool:
+    return part in SKIP_DIRS or part.startswith(("build-", "cmake-build-", "_build-"))
+
+
 def _iter_project_files(repo_dir: Path) -> Iterable[tuple[Path, str]]:
+    cmake_build_dirs = {p.parent for p in repo_dir.rglob("CMakeCache.txt") if p.parent != repo_dir}
     for path in sorted(repo_dir.rglob("*")):
-        if any(part in SKIP_DIRS for part in path.relative_to(repo_dir).parts[:-1]):
+        rel_dirs = path.relative_to(repo_dir).parts[:-1]
+        if any(_is_skipped_dir(part) for part in rel_dirs):
+            continue
+        if cmake_build_dirs and any(parent in cmake_build_dirs for parent in path.parents):
             continue
         if not path.is_file():
             continue

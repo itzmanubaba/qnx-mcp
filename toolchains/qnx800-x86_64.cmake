@@ -43,6 +43,7 @@ option(QNX_ENABLE_QNX_SOURCE "Define _QNX_SOURCE for all targets" ON)
 if(QNX_ENABLE_QNX_SOURCE)
     set(CMAKE_C_FLAGS_INIT "-D_QNX_SOURCE")
     set(CMAKE_CXX_FLAGS_INIT "-D_QNX_SOURCE")
+    add_compile_definitions(_QNX_SOURCE)
 endif()
 
 option(QNX_LINK_SOCKET "Link libsocket (io-sock) into every executable and shared library" OFF)

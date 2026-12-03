@@ -22,7 +22,9 @@ DIAG_RE = re.compile(
 # GNU ld:  foo.c:(.text.startup+0x3a): undefined reference to `socket'
 #          /usr/bin/ld: foo.o: in function `main': ... (context line, ignored)
 UNDEF_RE = re.compile(
-    r"^(?P<file>[^:\n]*?):(?:(?P<line>\d+)|\((?P<section>[^)]*)\)):\s+"
+    r"^(?:[^\n]*?\bld:\s+)?"
+    r"(?P<file>[^:\n]+?):"
+    r"(?:(?P<line>\d+)(?::\((?P<section>[^)]*)\))?|\((?P<section2>[^)]*)\)):\s+"
     r"undefined reference to [`'\"](?P<sym>[^'`\"]+)['`\"]",
     re.MULTILINE,
 )

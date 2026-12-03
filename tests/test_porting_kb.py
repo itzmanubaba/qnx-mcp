@@ -287,3 +287,16 @@ def test_syslog_rule_points_to_slog2_once_per_file(tmp_path):
     assert top["id"] == "QNX8-SYSLOG-036"
     assert all(api in top["fix_snippet"] for api in ("slog2_buffer_set_config_t", "slog2_register", "slog2f"))
     assert "-lslog2" in lookup_rules("QNX8-SLOG2-008", limit=1)[0]["fix_snippet"]
+
+
+def test_audit_skips_cmake_out_of_source_build_directories(tmp_path):
+    """Out-of-source CMake dirs (`build-qnx-x86_64` or any subdir with CMakeCache.txt) must not be audited."""
+    (tmp_path / "main.c").write_text("int main(void) { return 0; }\n")
+    for build_name, add_cache in (("build-qnx-x86_64", False), ("custom_out", True)):
+        bdir = tmp_path / build_name
+        bdir.mkdir()
+        if add_cache:
+            (bdir / "CMakeCache.txt").write_text("CMAKE_SYSTEM_NAME:STRING=QNX\n")
+        (bdir / "gen.c").write_text("#include <sys/epoll.h>\nint x = epoll_create1(0);\n")
+        (bdir / "Makefile").write_text("LDLIBS += -lrt\n")
+    assert audit_directory(tmp_path) == []

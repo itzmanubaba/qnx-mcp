@@ -176,3 +176,28 @@ def test_readme_live_counts_match_the_published_captures():
 def test_docs_have_no_optional_stutter(doc):
     """CODELAB.md:45 once had '# optional: KVM is optional' after a wording edit."""
     assert "# optional: KVM is optional" not in doc.read_text()
+
+
+@pytest.mark.skipif(not HAS_SDP or shutil.which("cmake") is None, reason="QNX SDP 8.0 + cmake required")
+@pytest.mark.parametrize("arch", ["x86_64", "aarch64le"])
+def test_cmake_cxx_sample_cross_compiles_for_both_qnx8_arches(arch, tmp_path):
+    """Verify the generated CMake toolchain compiles C++17 (libc++) with -Werror for x86_64 and aarch64le."""
+    from qnx_mcp.elf_check import verify_qnx_binary
+    from qnx_mcp.toolchain import write_cmake_toolchain
+
+    work = shutil.copytree(REPO / "samples" / "cmake_cxx_demo", tmp_path / "cmake_cxx_demo")
+    tc = write_cmake_toolchain(tmp_path, arch=arch, overwrite=True)["path"]
+    bdir = work / f"build-qnx-{arch}"
+    script = (
+        f"source {SDP_DIR}/qnxsdp-env.sh >/dev/null && "
+        f"cmake -S {work} -B {bdir} -DCMAKE_TOOLCHAIN_FILE={tc} -DQNX_LINK_SOCKET=ON -DCMAKE_CXX_FLAGS='-Werror' && "
+        f"cmake --build {bdir}"
+    )
+    res = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, timeout=180, env={**os.environ, "HOME": REAL_HOME}
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    binary = bdir / "cmake_cxx_demo"
+    assert binary.is_file()
+    elf = verify_qnx_binary(binary, arch)
+    assert elf["ok"] and elf["elf"]["is_qnx"], elf

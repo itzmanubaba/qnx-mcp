@@ -66,9 +66,11 @@ AI coding agents (Claude Code, Cursor, VS Code Copilot, JetBrains Junie, Windsur
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"    # or: uv venv --seed .venv
 .venv/bin/pytest -q                                            # or: make check
+.venv/bin/qnx-mcp audit samples/linux_port_demo                # direct CLI mode (bare `qnx-mcp` runs MCP stdio)
 .venv/bin/python scripts/demo_port_loop.py --offline           # audit + lookup via real MCP calls, no QNX needed
 # with QNX SDP 8.0 installed:
 ./scripts/bootstrap_qnx_qemu.sh && ~/qnxvm-mcp/run_headless.sh     # VM in ~/qnxvm-mcp, SSH on 127.0.0.1:2222
+.venv/bin/qnx-mcp doctor                                       # quick CLI env check (SDP + QNX 8.0 target)
 .venv/bin/python scripts/verify_live_mcp.py --save-fixtures
 .venv/bin/python scripts/demo_port_loop.py
 ```
@@ -101,7 +103,7 @@ Every rule includes a triggering example. The test suite proves each rule fires 
 
 | QNX OS 8.0 technology | Where it is used | Code |
 |---|---|---|
-| QNX SDP 8.0 `qnxsdp-env.sh`, `qcc -Vgcc_ntox86_64` / `-Vgcc_ntoaarch64le`, `q++` (libc++) | every build; toolchain generator | `sdp_runner.py`, `toolchain.py`, `samples/*/Makefile`, `toolchains/` |
+| QNX SDP 8.0 `qnxsdp-env.sh`, `qcc -Vgcc_ntox86_64` / `-Vgcc_ntoaarch64le`, `q++` (libc++) | every build; toolchain generator; C++17 CMake sample | `sdp_runner.py`, `toolchain.py`, `samples/*/Makefile`, `samples/cmake_cxx_demo/`, `toolchains/` |
 | `mkqnximage --type=qemu` QNX 8.0 image, QNX 8.0 `sshd-auth` buildfile patch | VM bootstrap | `scripts/bootstrap_qnx_qemu.sh` |
 | Neutrino IPC: `ChannelCreate`, `ConnectAttach`, `MsgSendPulse`, `MsgReceivePulse` | smoke-test binary | `samples/hello_rt/main.c` |
 | Runmasks: `ThreadCtl(_NTO_TCTL_RUNMASK)` (QNX replacement for `sched_setaffinity`) | ported demo; shown live by `pidin` (`runmask_cpus`) and the trace (`runmask_calls`) | `samples/linux_port_demo_ported/ring_server.c` |
@@ -141,8 +143,9 @@ Backup plan if the network is flaky: `scripts/demo_port_loop.py` replays the sam
 ## Project layout
 
 ```
-src/qnx_mcp/          server, KB/auditor, SDP runner, SSH transport + parsers, ELF check, trace parser, toolchain
+src/qnx_mcp/          server, CLI, KB/auditor, SDP runner, SSH transport + parsers, ELF check, trace parser, toolchain
 samples/hello_rt/     QNX-native pulses + slog2 smoke test
+samples/cmake_cxx_demo/          QNX 8.0 CMake + C++17 (libc++) + io-sock + slog2 sample
 samples/linux_port_demo/         intentionally Linux-only input
 samples/linux_port_demo_ported/  the QNX 8.0 port (poll, runmask, -lsocket, slog2)
 scripts/              bootstrap_qnx_qemu.sh · verify_live_mcp.py · demo_port_loop.py · _mcp_harness.py

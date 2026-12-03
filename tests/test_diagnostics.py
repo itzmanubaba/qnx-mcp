@@ -1,7 +1,16 @@
+import os
+import subprocess
+
+import pytest
 from conftest import FIXTURES
 
+from qnx_mcp.config import discover_sdp_dir
 from qnx_mcp.sdp_runner import parse_qcc_diagnostics, run_in_sdp_env
 from qnx_mcp.target_ssh import parse_pidin_output, summarize_threads
+
+SDP_DIR = discover_sdp_dir()
+HAS_SDP = (SDP_DIR / "qnxsdp-env.sh").is_file()
+REAL_HOME = os.environ.get("HOME", "")
 
 
 def test_parse_qcc_diagnostics():
@@ -30,6 +39,33 @@ def test_parse_linker_undefined_references_and_missing_libs():
     assert msgs["undefined reference to `slog2_register'"]["rule_ids"] == ["QNX8-SLOG2-008"]
     assert msgs["cannot find -lrt"]["rule_ids"] == ["QNX8-LIBS-032"]
     assert all(x["level"] == "linker error" for x in d)
+
+
+def test_parse_linker_undefined_references_with_debug_info_and_ld_prefix():
+    """qcc -g emits `file:line:(section): undefined reference` and sometimes prefixes `...-ld: `."""
+    raw = (
+        "/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/foo.o: in function `main':\n"
+        "/src/app/main.c:42:(.text+0x14): undefined reference to `socket'\n"
+        "/root/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /src/app/log.c:12: "
+        "undefined reference to `slog2_register'\n"
+    )
+    d = parse_qcc_diagnostics(raw)
+    assert len(d) == 2
+    assert (d[0]["file"], d[0]["line"], d[0]["rule_ids"]) == ("/src/app/main.c", 42, ["QNX8-SOCK-001"])
+    assert (d[1]["file"], d[1]["line"], d[1]["rule_ids"]) == ("/src/app/log.c", 12, ["QNX8-SLOG2-008"])
+
+
+@pytest.mark.skipif(not HAS_SDP, reason="QNX SDP 8.0 not installed on this host")
+def test_live_qcc_dash_g_linker_error_is_parsed(tmp_path):
+    src = tmp_path / "sock.c"
+    src.write_text("#include <sys/socket.h>\nint main(void) { return socket(AF_INET, SOCK_DGRAM, 0); }\n")
+    script = f"source {SDP_DIR}/qnxsdp-env.sh >/dev/null && qcc -g -Vgcc_ntox86_64 {src} -o {tmp_path}/sock"
+    res = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, timeout=60, env={**os.environ, "HOME": REAL_HOME}
+    )
+    assert res.returncode != 0
+    diags = parse_qcc_diagnostics(res.stdout + "\n" + res.stderr)
+    assert any("QNX8-SOCK-001" in d["rule_ids"] and d["line"] == 2 for d in diags), res.stderr
 
 
 def test_run_in_sdp_env_reports_missing_sdp(cfg):

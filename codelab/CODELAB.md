@@ -137,6 +137,7 @@ cd qnx-mcp
 python3 -m venv .venv            # or: uv venv --seed .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest -q
+.venv/bin/qnx-mcp --help         # direct CLI subcommands (bare `qnx-mcp` runs the MCP stdio server)
 ```
 
 Verified output on the authoring host (no QNX needed: SSH and the SDP are mocked):
@@ -612,12 +613,12 @@ It instructs the agent to run env check → audit → **compile the unmodified p
   "arch": "aarch64le",
   "compiler_variant": "gcc_ntoaarch64le",
   "triplet": "aarch64-unknown-nto-qnx8.0.0",
-  "bytes": 2197,
+  "bytes": 2238,
   "usage": "cmake -S . -B build-qnx-aarch64le -DCMAKE_TOOLCHAIN_FILE=/home/you/myapp/qnx800-aarch64le.cmake"
 }
 ```
 
-The generated file sets `CMAKE_SYSTEM_NAME QNX` and uses `qcc`/`q++` with `CMAKE_<LANG>_COMPILER_TARGET gcc_ntox86_64` or `gcc_ntoaarch64le`. The same variant is used for C++, so C++ code builds against QNX 8.0's default C++ runtime, libc++. `qcc -V` still lists `_gpp` variants (see Step 3), but the toolchain deliberately never selects them. It restricts find-root to `$QNX_TARGET`, adds `-D_QNX_SOURCE` by default, and offers `-DQNX_LINK_SOCKET=ON`. It deliberately does **not** set `CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY`, because that would make `check_function_exists(epoll_create)` succeed falsely. The same files are available as resources `qnx://toolchain/x86_64` and `qnx://toolchain/aarch64le`, and checked in under `toolchains/`.
+The generated file sets `CMAKE_SYSTEM_NAME QNX` and uses `qcc`/`q++` with `CMAKE_<LANG>_COMPILER_TARGET gcc_ntox86_64` or `gcc_ntoaarch64le`. The same variant is used for C++, so C++ code builds against QNX 8.0's default C++ runtime, libc++. `qcc -V` still lists `_gpp` variants (see Step 3), but the toolchain deliberately never selects them. It restricts find-root to `$QNX_TARGET`, defines `_QNX_SOURCE` by default (even when `-DCMAKE_CXX_FLAGS` is passed), and offers `-DQNX_LINK_SOCKET=ON`. It deliberately does **not** set `CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY`, because that would make `check_function_exists(epoll_create)` succeed falsely. `samples/cmake_cxx_demo/` exercises this toolchain with C++17 (`libc++`), `io-sock`, and `slog2` for both `x86_64` and `aarch64le`. The same files are available as resources `qnx://toolchain/x86_64` and `qnx://toolchain/aarch64le`, and checked in under `toolchains/`.
 
 ---
 

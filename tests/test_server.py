@@ -292,3 +292,16 @@ def test_port_prompt_compiles_before_patching_and_moves_logging_to_slog2():
     assert "calling thread" in text and "0 error-severity" in text
     assert "background=true" in text and "qnx_capture_trace" in text and "avoid shell" in text
     assert "probe" in server.INSTRUCTIONS and "slog2" in server.INSTRUCTIONS and "avoid shell" in server.INSTRUCTIONS
+
+
+def test_find_elf_artifacts_skips_cmake_internal_binaries(tmp_path, elf_factory):
+    """CMake puts CompilerIdC/a.out inside CMakeFiles/, which once sorted ahead of the real binary."""
+    proj = tmp_path / "proj"
+    cmake_dir = proj / "build-qnx-x86_64" / "CMakeFiles" / "3.28.3" / "CompilerIdC"
+    cmake_dir.mkdir(parents=True)
+    real_dir = proj / "build-qnx-x86_64"
+    sample = elf_factory("sample_elf")
+    (cmake_dir / "a.out").write_bytes(sample.read_bytes())
+    (real_dir / "real_app").write_bytes(sample.read_bytes())
+    arts = server._find_elf_artifacts(proj, since=0.0, arch="x86_64")
+    assert [Path(a["path"]).name for a in arts] == ["real_app"]
